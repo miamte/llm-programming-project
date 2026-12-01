@@ -1,0 +1,1 @@
+{"name":"goreuda-shopping","version":"1.0.0","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","start":"node scripts/serve.mjs","test":"node scripts/test.mjs"},"engines":{"node":">=20"}}

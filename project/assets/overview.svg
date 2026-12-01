@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+<rect width="960" height="540" rx="20" fill="#f3f5ef"/><rect x="32" y="25" width="896" height="490" rx="18" fill="white" stroke="#cfd9c8"/>
+<g font-family="system-ui, sans-serif" fill="#24432e"><text x="62" y="71" font-size="28" font-weight="800">고르다 GOREUDA</text><text x="62" y="101" font-size="14">구현 화면 구성도 · 통합 쇼핑 탐색</text><text x="62" y="150" font-size="25" font-weight="700">새상품부터 중고까지, 나에게 맞는 선택</text>
+<rect x="62" y="172" width="655" height="46" rx="8" fill="#f4f6ef" stroke="#b7c8ad"/><text x="80" y="201" font-size="16">소니 WH-1000XM5</text><rect x="729" y="172" width="169" height="46" rx="8" fill="#355b42"/><text x="771" y="201" font-size="16" fill="white">상품 검색</text>
+<text x="62" y="255" font-size="18" font-weight="700">72개 쇼핑몰 · 7개 분야</text>
+<g font-size="15"><rect x="62" y="272" width="196" height="50" rx="8" fill="#edf2e7"/><text x="77" y="302">종합 쇼핑몰</text><rect x="275" y="272" width="196" height="50" rx="8" fill="#edf2e7"/><text x="290" y="302">중고 · 리셀</text><rect x="488" y="272" width="196" height="50" rx="8" fill="#edf2e7"/><text x="503" y="302">가격 비교</text><rect x="702" y="272" width="196" height="50" rx="8" fill="#edf2e7"/><text x="717" y="302">전문몰 · 해외 직구</text></g>
+<text x="62" y="363" font-weight="700" font-size="18">실제 상품 예시 비교</text>
+<rect x="62" y="379" width="410" height="110" rx="10" fill="#f8f9f5" stroke="#cfd9c8"/><text x="80" y="408" font-size="16" font-weight="700">중고나라 · WH-1000XM5</text><text x="80" y="438" font-size="20" font-weight="700">190,000원</text><text x="80" y="466" font-size="13">판매글 원문에서 확인</text>
+<rect x="488" y="379" width="410" height="110" rx="10" fill="#f8f9f5" stroke="#cfd9c8"/><text x="506" y="408" font-size="16" font-weight="700">번개장터 · WH-1000XM5</text><text x="506" y="438" font-size="20" font-weight="700">200,000원</text><text x="506" y="466" font-size="13">판매글 원문에서 확인</text>
+</g></svg>
