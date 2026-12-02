@@ -79,7 +79,7 @@ function siteCoverage(sites, providerStatus, products, query) {
     if (!selected) return { ...base, state: 'skipped', message: '이번 조건과 관련이 적어 검색하지 않았어요' };
     if (site.access === 'limited') return { ...base, state: 'limited', message: site.limitation };
     const st = providerStatus[site.provider] || { state: 'skipped' };
-    if (st.state === 'not_configured') return { ...base, state: 'not_configured', message: `${site.provider === 'naver' ? '네이버 쇼핑' : site.provider === 'ebay' ? 'eBay' : 'Exa 웹 검색'} API 키가 없어 검색하지 못했어요` };
+    if (st.state === 'not_configured') return { ...base, state: 'not_configured', message: `${site.provider === 'ebay' ? 'eBay' : 'Exa 웹 검색'} API 키가 없어 검색하지 못했어요` };
     if (st.state === 'error') return { ...base, state: 'error', message: st.message };
     return { ...base, state: 'searched', count: counts[site.id] || 0 };
   });

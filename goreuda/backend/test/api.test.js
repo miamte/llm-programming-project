@@ -8,19 +8,14 @@ import { createApp } from '../src/app.js';
 import { openStore } from '../src/store/db.js';
 import { loadConfig } from '../src/config.js';
 
-const naverFixture = JSON.parse(fs.readFileSync(new URL('./fixtures/naver-shop.json', import.meta.url)));
 const exaFixture = JSON.parse(fs.readFileSync(new URL('./fixtures/exa-search.json', import.meta.url)));
 
-const calls = { naver: 0, exa: 0, claude: 0 };
+const calls = { exa: 0, claude: 0 };
 const fakeFetch = async (url, init) => {
   const u = String(url);
-  if (u.startsWith('https://openapi.naver.com/')) {
-    calls.naver++;
-    assert.equal(init.headers['X-Naver-Client-Id'], 'naver-id'); // 키는 서버에서만 붙음
-    return new Response(JSON.stringify(naverFixture), { status: 200 });
-  }
   if (u.startsWith('https://api.exa.ai/')) {
     calls.exa++;
+    assert.equal(init.headers['x-api-key'], 'exa-key'); // 키는 서버에서만 붙음
     const body = JSON.parse(init.body);
     assert.ok(Array.isArray(body.includeDomains) && body.includeDomains.length > 0);
     return new Response(JSON.stringify(exaFixture), { status: 200 });
@@ -57,7 +52,7 @@ before(async () => {
   claudeServer = http.createServer(claudeHandler);
   await new Promise((r) => claudeServer.listen(0, r));
   claudeUrl = `http://127.0.0.1:${claudeServer.address().port}`;
-  const cfg = { ...loadConfig({}), anthropicApiKey: 'test-key', anthropicBaseUrl: claudeUrl, naverClientId: 'naver-id', naverClientSecret: 'naver-secret', exaApiKey: 'exa-key' };
+  const cfg = { ...loadConfig({}), anthropicApiKey: 'test-key', anthropicBaseUrl: claudeUrl, exaApiKey: 'exa-key' };
   store = openStore(':memory:');
   server = http.createServer(createApp({ cfg, store, fetchImpl: fakeFetch }));
   await new Promise((r) => server.listen(0, r));
@@ -70,7 +65,6 @@ const H = { 'content-type': 'application/json', 'x-goreuda-client': 'test-client
 test('health 는 키 값을 노출하지 않는다', async () => {
   const r = await (await fetch(`${base}/api/health`)).json();
   assert.equal(r.llm.configured, true);
-  assert.ok(!JSON.stringify(r).includes('naver-secret'));
   assert.ok(!JSON.stringify(r).includes('exa-key'));
 });
 
@@ -80,7 +74,7 @@ test('검색 → 분석 → 중복 제거 → 필터 → 점수', async () => {
   const d = await res.json();
   assert.equal(d.parsed.parsedBy, 'llm');
   assert.equal(d.parsed.budgetMax, 1000000);
-  assert.ok(calls.naver >= 1 && calls.exa >= 1 && calls.claude >= 2);
+  assert.ok(calls.exa >= 1 && calls.claude >= 2);
 
   // 예산 초과(185만원) 상품은 제외
   assert.ok(d.excluded.some((e) => e.price === 1850000 && /예산 초과/.test(e.excludedReason)));

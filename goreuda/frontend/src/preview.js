@@ -24,7 +24,6 @@ export const previewApi = {
     preview: true,
     llm: { configured: false, model: null },
     providers: [
-      { id: 'naver', name: '네이버 쇼핑 검색 API', kind: 'api', configured: false },
       { id: 'exa', name: 'Exa 웹 검색 API', kind: 'web', configured: false },
       { id: 'ebay', name: 'eBay Browse API', kind: 'api', configured: false },
     ],
@@ -51,7 +50,7 @@ export const previewApi = {
       criteria: [...keys].map((key) => ({ key, label: CRITERIA[key].label, hint: CRITERIA[key].hint })),
       weights: w, suggestedWeights: sw, weightsFrom: saved && !weights ? 'saved' : undefined,
       results: [], needsCheck: [], excluded: [], groups: [], coverage,
-      providers: { naver: { state: 'not_configured' }, exa: { state: 'not_configured' }, ebay: { state: 'not_configured' }, llm: { state: 'not_configured' } },
+      providers: { exa: { state: 'not_configured' }, ebay: { state: 'not_configured' }, llm: { state: 'not_configured' } },
       stats: { raw: 0, duplicatesRemoved: 0, ranked: 0, excluded: 0, needsCheck: 0, cached: false, ms: 0 },
       warnings: [PREVIEW_NOTE],
       preview: true,

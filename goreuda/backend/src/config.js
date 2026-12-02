@@ -8,8 +8,6 @@ export function loadConfig(env = process.env) {
     anthropicApiKey: env.ANTHROPIC_API_KEY || '',
     anthropicBaseUrl: env.ANTHROPIC_BASE_URL || '',
     llmModel: env.GOREUDA_LLM_MODEL || 'claude-opus-5-5',
-    naverClientId: env.NAVER_CLIENT_ID || '',
-    naverClientSecret: env.NAVER_CLIENT_SECRET || '',
     exaApiKey: env.EXA_API_KEY || '',
     ebayClientId: env.EBAY_CLIENT_ID || '',
     ebayClientSecret: env.EBAY_CLIENT_SECRET || '',

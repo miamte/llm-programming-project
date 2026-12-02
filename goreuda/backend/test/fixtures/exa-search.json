@@ -1,6 +1,9 @@
 {
   "requestId": "test",
   "results": [
+    {"title": "테스트브랜드 일렉기타 TST-100 스트랫 타입", "url": "https://smartstore.naver.com/teststore/products/2002", "highlights": ["판매가 690,000원 무료배송 테스트브랜드 TST-100"], "text": ""},
+    {"title": "테스트브랜드 일렉기타 TST-100 스트랫 타입 블랙", "url": "https://www.schoolmusic.co.kr/shop/goods/goods_view.php?goodsno=3003", "highlights": ["판매가격 715,000원"], "text": ""},
+    {"title": "샘플 일렉기타 프로 모델 SX-900", "url": "https://www.musicforce.co.kr/shop/goods/goods_view.php?goodsno=4004", "highlights": ["판매가 1,850,000원"], "text": ""},
     {"title": "TST-100 일렉기타 S급 판매합니다", "url": "https://m.bunjang.co.kr/products/55501?utm_source=test", "highlights": ["상태 S급 생활기스 없음 풀박스 650,000원 직거래 가능"], "text": "TST-100 일렉기타 상태 S급 650,000원"},
     {"title": "TST-100 일렉기타 S급 판매합니다", "url": "https://bunjang.co.kr/products/55501", "highlights": ["상태 S급 650,000원"], "text": ""},
     {"title": "일렉기타 검색 결과", "url": "https://www.musicforce.co.kr/shop/search_result.php?search_str=일렉기타", "highlights": ["일렉기타 상품 목록"], "text": ""},

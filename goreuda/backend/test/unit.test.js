@@ -35,7 +35,7 @@ test('가격·상태 추출은 명확한 표기만 인정', () => {
   assert.equal(isLikelyListingUrl('https://www.musinsa.com/search/goods?keyword=a'), false);
 });
 
-const P = (o) => makeProduct({ provider: 'naver', siteName: '테스트몰', siteId: 'naver', market: 'new', fieldSources: { price: 'api', market: 'api' }, ...o });
+const P = (o) => makeProduct({ provider: 'exa', siteName: '테스트몰', siteId: 'gmarket', market: 'new', fieldSources: { price: 'api', market: 'api' }, ...o });
 
 test('중복 제거: 추적 파라미터·모바일 도메인 정규화', () => {
   assert.equal(canonicalUrl('https://m.bunjang.co.kr/products/1?utm_source=x'), canonicalUrl('https://bunjang.co.kr/products/1'));

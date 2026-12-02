@@ -43,8 +43,10 @@ const s = (id, name, group, domain, searchUrl, opts = {}) => ({
 export const SITES = [
   // 종합 쇼핑몰 ---------------------------------------------------------
   s('naver', '네이버쇼핑', 'general', 'shopping.naver.com', 'https://search.shopping.naver.com/search/all?query={q}',
-    { access: 'api', provider: 'naver', market: 'mixed', trust: 80,
-      limitation: null }),
+    { market: 'mixed', trust: 80,
+      limitation: '네이버 쇼핑 검색 API가 2026년 7월 31일 종료되어 웹 검색으로만 찾아요. 가격은 원문에서 확인해 주세요.' }),
+  s('smartstore', '네이버 스마트스토어', 'general', 'smartstore.naver.com', 'https://search.shopping.naver.com/search/all?query={q}',
+    { trust: 70 }),
   s('coupang', '쿠팡', 'general', 'coupang.com', 'https://www.coupang.com/np/search?q={q}',
     { access: 'limited', trust: 82,
       limitation: '쿠팡 상품 API는 쿠팡 파트너스 승인이 필요하고, 웹 검색 색인이 차단되어 있어 고르다 안에서 직접 검색할 수 없어요. 바로가기로 확인해 주세요.' }),
@@ -128,19 +130,6 @@ export function siteForUrl(rawUrl) {
   let host;
   try { host = new URL(rawUrl).hostname.toLowerCase(); } catch { return null; }
   return SITES.find((x) => host === x.domain || host.endsWith('.' + x.domain)) ?? null;
-}
-
-// 네이버 API 결과의 mallName 을 카탈로그 판매처와 연결 (신뢰도 기준점 산출용)
-const MALL_ALIASES = {
-  '쿠팡': 'coupang', 'G마켓': 'gmarket', '지마켓': 'gmarket', '옥션': 'auction', '11번가': '11st',
-  'SSG닷컴': 'ssg', 'SSG.COM': 'ssg', '신세계몰': 'ssg', '이마트몰': 'ssg', '롯데ON': 'lotteon', '롯데온': 'lotteon',
-  '무신사': 'musinsa', '29CM': '29cm', 'W컨셉': 'wconcept', '하이마트': 'himart', '롯데하이마트': 'himart',
-  '전자랜드': 'etland', '컴퓨존': 'compuzone', '스쿨뮤직': 'schoolmusic', '뮤직포스': 'musicforce',
-  '오늘의집': 'ohou', '올리브영': 'oliveyoung', '컬리': 'kurly', '번개장터': 'bunjang', '중고나라': 'joongna',
-};
-export function siteForMallName(mallName = '') {
-  const id = MALL_ALIASES[mallName.trim()];
-  return id ? siteById.get(id) : null;
 }
 
 export function searchLink(site, query) {

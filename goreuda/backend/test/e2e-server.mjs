@@ -7,11 +7,9 @@ import { createApp } from '../src/app.js';
 import { openStore } from '../src/store/db.js';
 import { loadConfig } from '../src/config.js';
 
-const naver = JSON.parse(fs.readFileSync(new URL('./fixtures/naver-shop.json', import.meta.url)));
 const exa = JSON.parse(fs.readFileSync(new URL('./fixtures/exa-search.json', import.meta.url)));
 const fakeFetch = async (url) => {
   const u = String(url);
-  if (u.includes('openapi.naver.com')) return new Response(JSON.stringify(naver));
   if (u.includes('api.exa.ai')) return new Response(JSON.stringify(exa));
   return new Response('{}', { status: 404 });
 };
@@ -30,7 +28,7 @@ const claude = http.createServer((req, res) => {
   });
 });
 claude.listen(0, () => {
-  const cfg = { ...loadConfig({}), anthropicApiKey: 'e2e', anthropicBaseUrl: `http://127.0.0.1:${claude.address().port}`, naverClientId: 'e2e', naverClientSecret: 'e2e', exaApiKey: 'e2e', staticDir: fileURLToPath(new URL('../../frontend/dist', import.meta.url)) };
+  const cfg = { ...loadConfig({}), anthropicApiKey: 'e2e', anthropicBaseUrl: `http://127.0.0.1:${claude.address().port}`, exaApiKey: 'e2e', staticDir: fileURLToPath(new URL('../../frontend/dist', import.meta.url)) };
   const port = Number(process.argv[2] || 4100);
   http.createServer(createApp({ cfg, store: openStore(':memory:'), fetchImpl: fakeFetch })).listen(port, () => console.log(`e2e server http://localhost:${port}`));
 });
