@@ -1,0 +1,9 @@
+{
+  "requestId": "test",
+  "results": [
+    {"title": "TST-100 일렉기타 S급 판매합니다", "url": "https://m.bunjang.co.kr/products/55501?utm_source=test", "highlights": ["상태 S급 생활기스 없음 풀박스 650,000원 직거래 가능"], "text": "TST-100 일렉기타 상태 S급 650,000원"},
+    {"title": "TST-100 일렉기타 S급 판매합니다", "url": "https://bunjang.co.kr/products/55501", "highlights": ["상태 S급 650,000원"], "text": ""},
+    {"title": "일렉기타 검색 결과", "url": "https://www.musicforce.co.kr/shop/search_result.php?search_str=일렉기타", "highlights": ["일렉기타 상품 목록"], "text": ""},
+    {"title": "알 수 없는 사이트 일렉기타", "url": "https://unknown-shop.example.com/products/1", "highlights": ["300,000원"], "text": ""}
+  ]
+}

@@ -1,0 +1,110 @@
+// Exa 웹 검색 API (도메인 제한 검색)
+// 문서: https://docs.exa.ai/reference/search
+// 필요 키: EXA_API_KEY (서버 환경변수로만 사용. 브라우저에 노출하지 않습니다.)
+//
+// 공식 상품 API가 없는 판매처를 대상으로, 검색 대상 도메인을 제한해 실제 판매 페이지를 찾습니다.
+// 가격은 페이지 본문에서 '원/₩/$' 표기가 명확한 경우에만 추출하며, 출처를 'text'로 표시합니다.
+
+import { fetchJson, ProviderError } from './http.js';
+import {
+  makeProduct, clean, extractKrwPrice, extractUsdPrice, detectMarket, detectConditionGrade, isLikelyListingUrl,
+} from '../core/product.js';
+import { siteForUrl } from '../sites/catalog.js';
+
+const ENDPOINT = 'https://api.exa.ai/search';
+
+/** 사이트 묶음별로 나눠 검색해야 큰 쇼핑몰이 결과를 독차지하지 않습니다. */
+export function batchSites(sites) {
+  const buckets = new Map();
+  for (const site of sites) {
+    const key = site.overseas ? 'global' : ['used', 'resale'].includes(site.group) ? 'secondhand' : site.group === 'general' || site.group === 'compare' ? 'general' : 'specialty';
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(site);
+  }
+  return [...buckets.entries()].map(([key, list]) => ({ key, sites: list }));
+}
+
+function buildQuery(query, key) {
+  if (key === 'secondhand') return `${query} 중고 매물 판매글`;
+  if (key === 'global') return `${query} buy product listing price`;
+  return `${query} 상품 판매 페이지 가격`;
+}
+
+export const exaProvider = {
+  id: 'exa',
+  name: 'Exa 웹 검색 API',
+  kind: 'web',
+  isConfigured: (cfg) => Boolean(cfg.exaApiKey),
+
+  async search({ query, sites, cfg, fetchImpl }) {
+    if (!this.isConfigured(cfg)) throw new ProviderError('not_configured');
+    const webSites = sites.filter((s) => s.provider === 'exa');
+    if (!webSites.length) return [];
+    const batches = batchSites(webSites);
+
+    const settled = await Promise.allSettled(batches.map(async (b) => {
+      const body = {
+        query: buildQuery(query, b.key),
+        type: 'auto',
+        numResults: 15,
+        includeDomains: [...new Set(b.sites.map((s) => s.domain))],
+        contents: { text: { maxCharacters: 1200 }, highlights: { numSentences: 3, highlightsPerUrl: 2, query: `${query} 가격 상태 배송` } },
+      };
+      const data = await fetchJson(ENDPOINT, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': cfg.exaApiKey },
+        body: JSON.stringify(body),
+      }, { fetchImpl, timeoutMs: 20000 });
+      return Array.isArray(data.results) ? data.results : [];
+    }));
+
+    const errors = settled.filter((r) => r.status === 'rejected').map((r) => r.reason);
+    if (errors.length === settled.length && errors.length) throw errors[0];
+
+    const fetchedAt = new Date().toISOString();
+    const out = [];
+    for (const r of settled.flatMap((x) => (x.status === 'fulfilled' ? x.value : []))) {
+      const site = siteForUrl(r.url);
+      if (!site) continue; // 등록되지 않은 도메인은 버립니다.
+      const title = clean(r.title || '');
+      if (!title || title === 'N/A') continue;
+      const text = clean([...(r.highlights || []), r.text || ''].join(' '));
+      const listing = isLikelyListingUrl(r.url);
+      let price = extractKrwPrice(text);
+      let originalPrice = null;
+      let currency = 'KRW';
+      if (price == null && site.overseas) {
+        const usd = extractUsdPrice(text);
+        if (usd != null) {
+          originalPrice = { value: usd, currency: 'USD' };
+          price = cfg.usdKrw ? Math.round(usd * cfg.usdKrw) : null;
+        }
+      }
+      const market = detectMarket(`${title} ${text}`, site.market === 'used' ? 'used' : site.market === 'resale' ? 'resale' : 'unknown');
+      out.push(makeProduct({
+        title,
+        url: r.url,
+        image: r.image || null,
+        siteId: site.id,
+        siteName: site.name,
+        provider: 'exa',
+        market,
+        price,
+        currency,
+        originalPrice,
+        conditionGrade: market === 'used' ? detectConditionGrade(`${title} ${text}`) : null,
+        snippet: (r.highlights || []).join(' ') || text.slice(0, 400),
+        overseas: site.overseas,
+        fieldSources: {
+          price: price != null || originalPrice ? 'text' : undefined,
+          market: 'text',
+          overseas: 'catalog',
+          ...(originalPrice ? { fx: `환율 ${cfg.usdKrw}원/USD 기준 환산` } : {}),
+        },
+        fetchedAt,
+        isListing: listing,
+      }));
+    }
+    return out;
+  },
+};

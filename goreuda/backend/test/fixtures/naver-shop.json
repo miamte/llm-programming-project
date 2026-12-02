@@ -1,0 +1,10 @@
+{
+  "lastBuildDate": "Wed, 02 Dec 2026 10:00:00 +0900",
+  "total": 4, "start": 1, "display": 4,
+  "items": [
+    {"title": "테스트브랜드 <b>일렉기타</b> TST-100 스트랫 타입", "link": "https://search.shopping.naver.com/catalog/1001", "image": "https://shopping-phinf.pstatic.net/test1.jpg", "lprice": "690000", "hprice": "", "mallName": "네이버", "productId": "1001", "productType": "1", "brand": "테스트브랜드", "maker": "테스트제조", "category1": "스포츠/레저", "category2": "악기", "category3": "기타", "category4": "일렉기타"},
+    {"title": "테스트브랜드 일렉기타 TST-100 스트랫 타입 블랙", "link": "https://smartstore.naver.com/test/products/2002", "image": "https://shopping-phinf.pstatic.net/test2.jpg", "lprice": "715000", "hprice": "", "mallName": "스쿨뮤직", "productId": "2002", "productType": "2", "brand": "테스트브랜드", "maker": "", "category1": "스포츠/레저", "category2": "악기", "category3": "기타", "category4": "일렉기타"},
+    {"title": "샘플 <b>일렉기타</b> 프로 모델 SX-900", "link": "https://smartstore.naver.com/test/products/3003", "image": "https://shopping-phinf.pstatic.net/test3.jpg", "lprice": "1850000", "hprice": "", "mallName": "뮤직포스", "productId": "3003", "productType": "2", "brand": "샘플", "maker": "", "category1": "스포츠/레저", "category2": "악기", "category3": "기타", "category4": "일렉기타"},
+    {"title": "입문용 일렉기타 세트 앰프 포함 중고", "link": "https://smartstore.naver.com/test/products/4004", "image": "", "lprice": "250000", "hprice": "", "mallName": "개인셀러", "productId": "4004", "productType": "5", "brand": "", "maker": "", "category1": "스포츠/레저", "category2": "악기", "category3": "기타", "category4": "일렉기타"}
+  ]
+}

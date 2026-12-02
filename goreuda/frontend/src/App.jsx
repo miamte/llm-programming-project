@@ -1,0 +1,282 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api } from './api.js';
+import SearchBar from './components/SearchBar.jsx';
+import ConditionPanel from './components/ConditionPanel.jsx';
+import PriorityPanel from './components/PriorityPanel.jsx';
+import ProductCard from './components/ProductCard.jsx';
+import CompareTray from './components/CompareTray.jsx';
+import CompareTable from './components/CompareTable.jsx';
+import SameModelTable from './components/SameModelTable.jsx';
+import Coverage from './components/Coverage.jsx';
+import SidePanel from './components/SidePanel.jsx';
+import StatusBar from './components/StatusBar.jsx';
+
+const EXAMPLES = [
+  '100만 원 이하의 일렉기타를 추천해 줘',
+  '음질이 좋고 착용감이 편한 무선 헤드폰을 찾아줘',
+  '상태 좋은 중고 아이폰 16을 찾아줘',
+  '30만원대 사무용 의자, 허리 지지 잘 되는 걸로',
+];
+
+export default function App() {
+  const [health, setHealth] = useState(null);
+  const [query, setQuery] = useState('');
+  const [data, setData] = useState(null);
+  const [weights, setWeights] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [rescoring, setRescoring] = useState(false);
+  const [error, setError] = useState('');
+  const [compareIds, setCompareIds] = useState([]);
+  const [showCompare, setShowCompare] = useState(false);
+  const [sort, setSort] = useState('score');
+  const [panel, setPanel] = useState(null); // 'history' | 'saved'
+  const [savedIds, setSavedIds] = useState(new Set());
+  const [toast, setToast] = useState('');
+  const rescoreTimer = useRef(null);
+  const reqSeq = useRef(0);
+
+  useEffect(() => {
+    api.health().then(setHealth).catch(() => setHealth({ ok: false }));
+    api.saved().then((r) => setSavedIds(new Set(r.items.map((x) => x.id)))).catch(() => {});
+  }, []);
+
+  useEffect(() => { if (toast) { const t = setTimeout(() => setToast(''), 2200); return () => clearTimeout(t); } }, [toast]);
+
+  async function search(text, opts = {}) {
+    const q = (text ?? query).trim();
+    if (!q) return;
+    setQuery(q);
+    setLoading(true);
+    setError('');
+    setCompareIds([]);
+    const seq = ++reqSeq.current;
+    try {
+      const d = await api.search(q, opts);
+      if (seq !== reqSeq.current) return;
+      setData(d);
+      setWeights(d.weights);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) {
+      if (seq === reqSeq.current) setError(e.message);
+    } finally {
+      if (seq === reqSeq.current) setLoading(false);
+    }
+  }
+
+  function changeWeights(next) {
+    setWeights(next);
+    clearTimeout(rescoreTimer.current);
+    rescoreTimer.current = setTimeout(async () => {
+      if (!data?.searchId) return;
+      setRescoring(true);
+      try {
+        const r = await api.rescore(data.searchId, next);
+        setData((d) => ({ ...d, results: r.results, weights: r.weights }));
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        setRescoring(false);
+      }
+    }, 250);
+  }
+
+  function changeConditions(overrides) {
+    search(query, { overrides, weights });
+  }
+
+  async function savePreference() {
+    if (!data) return;
+    await api.savePreference(data.parsed.category, weights);
+    setToast('이 분야의 우선순위를 내 취향으로 저장했어요');
+  }
+
+  async function toggleSave(p) {
+    const next = new Set(savedIds);
+    if (next.has(p.id)) { next.delete(p.id); await api.unsave(p.id); setToast('찜 목록에서 뺐어요'); }
+    else { next.add(p.id); await api.save(p); setToast('찜 목록에 담았어요'); }
+    setSavedIds(next);
+  }
+
+  function toggleCompare(id) {
+    setCompareIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : ids.length >= 4 ? (setToast('비교는 최대 4개까지 할 수 있어요'), ids) : [...ids, id]));
+  }
+
+  const results = useMemo(() => {
+    if (!data) return [];
+    const list = [...data.results];
+    if (sort === 'price') list.sort((a, b) => (a.totalCost ?? Infinity) - (b.totalCost ?? Infinity));
+    if (sort === 'confidence') list.sort((a, b) => b.confidence - a.confidence || b.score - a.score);
+    return list;
+  }, [data, sort]);
+
+  const compareItems = (data?.results || []).filter((p) => compareIds.includes(p.id));
+  const hasResults = data && data.results.length > 0;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <button className="brand" onClick={() => { setData(null); setQuery(''); setError(''); }} aria-label="고르다 처음으로">
+          <span className="brand-mark" aria-hidden>✓</span>고르다
+        </button>
+        <nav className="top-actions">
+          <button className="ghost" onClick={() => setPanel('history')}>검색 기록</button>
+          <button className="ghost" onClick={() => setPanel('saved')}>찜 {savedIds.size ? <b>{savedIds.size}</b> : null}</button>
+        </nav>
+      </header>
+
+      <section className={data ? 'hero compact' : 'hero'}>
+        {!data && (
+          <>
+            <p className="eyebrow">AI 쇼핑 에이전트</p>
+            <h1>사고 싶은 걸 말하면,<br />나에게 맞는 상품을 <em>골라</em>드려요</h1>
+            <p className="sub">조건과 우선순위를 분석해 여러 쇼핑몰·중고·리셀·해외 직구의 실제 상품을 비교합니다.</p>
+          </>
+        )}
+        <SearchBar value={query} onChange={setQuery} onSubmit={() => search()} loading={loading} />
+        {!data && (
+          <div className="examples">
+            {EXAMPLES.map((e) => <button key={e} className="chip" onClick={() => search(e)}>{e}</button>)}
+          </div>
+        )}
+        <StatusBar health={health} />
+      </section>
+
+      {error && <div className="alert error" role="alert">{error}</div>}
+
+      {loading && !data && <LoadingState />}
+
+      {data && (
+        <main className={loading ? 'layout is-loading' : 'layout'}>
+          <aside className="sidebar">
+            <ConditionPanel parsed={data.parsed} onChange={changeConditions} disabled={loading} />
+            {weights && (
+              <PriorityPanel
+                criteria={data.criteria}
+                weights={weights}
+                suggested={data.suggestedWeights}
+                onChange={changeWeights}
+                onSave={savePreference}
+                busy={rescoring}
+                fromSaved={data.weightsFrom === 'saved'}
+              />
+            )}
+          </aside>
+
+          <section className="results">
+            {data.warnings.map((w) => <div key={w} className="alert warn">{w}</div>)}
+
+            <div className="results-head">
+              <div>
+                <h2>추천 결과 <span className="count">{data.results.length}개</span></h2>
+                <p className="meta">
+                  검색어 “{data.searchQuery}” · 수집 {data.stats.raw}건 · 중복 {data.stats.duplicatesRemoved}건 제거 · 조건 불충족 {data.stats.excluded}건 제외
+                  {data.stats.cached ? ' · 10분 내 같은 검색 결과 재사용' : ''}
+                </p>
+              </div>
+              <label className="sort">
+                정렬
+                <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                  <option value="score">추천 점수순</option>
+                  <option value="price">예상 총액 낮은순</option>
+                  <option value="confidence">정보 충분도순</option>
+                </select>
+              </label>
+            </div>
+
+            {!hasResults && <EmptyState data={data} />}
+
+            <div className="grid">
+              {results.map((p, i) => (
+                <ProductCard
+                  key={p.id}
+                  product={p}
+                  rank={sort === 'score' ? i + 1 : null}
+                  compared={compareIds.includes(p.id)}
+                  saved={savedIds.has(p.id)}
+                  onCompare={() => toggleCompare(p.id)}
+                  onSave={() => toggleSave(p)}
+                />
+              ))}
+            </div>
+
+            {data.groups?.length > 0 && <SameModelTable groups={data.groups} products={data.results} />}
+
+            {data.needsCheck?.length > 0 && (
+              <details className="panel subtle">
+                <summary>가격·상세 정보 확인이 필요한 결과 {data.needsCheck.length}건</summary>
+                <p className="hint">예산을 확인할 수 없거나 상품 상세 페이지가 아닐 수 있어 순위에서 제외했어요. 원문에서 직접 확인해 주세요.</p>
+                <ul className="plain-list">
+                  {data.needsCheck.map((p) => (
+                    <li key={p.id}><a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <span className="muted">· {p.siteName} · {p.checkReason}</span></li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            {data.excluded?.length > 0 && (
+              <details className="panel subtle">
+                <summary>필수 조건을 만족하지 않아 제외한 상품 {data.stats.excluded}건</summary>
+                <ul className="plain-list">
+                  {data.excluded.map((p) => (
+                    <li key={p.id}><a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <span className="muted">· {p.siteName} · {p.excludedReason}</span></li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            <Coverage coverage={data.coverage} />
+          </section>
+        </main>
+      )}
+
+      {!data && !loading && <Intro />}
+
+      <CompareTray items={compareItems} onOpen={() => setShowCompare(true)} onRemove={toggleCompare} onClear={() => setCompareIds([])} />
+      {showCompare && <CompareTable items={compareItems} criteria={data?.criteria || []} onClose={() => setShowCompare(false)} />}
+      {panel && <SidePanel kind={panel} onClose={() => setPanel(null)} onSearch={(q) => { setPanel(null); search(q); }} onUnsave={(id) => { api.unsave(id); const n = new Set(savedIds); n.delete(id); setSavedIds(n); }} />}
+      {toast && <div className="toast" role="status">{toast}</div>}
+
+      <footer className="footer">
+        고르다는 판매처의 공개 정보와 공식 API를 기반으로 추천하며, 가격·재고·배송 조건은 수시로 바뀔 수 있어요. 구매 전 판매 페이지에서 최종 정보를 꼭 확인해 주세요.
+      </footer>
+    </div>
+  );
+}
+
+function LoadingState() {
+  return (
+    <div className="loading-state" aria-live="polite">
+      <div className="spinner" />
+      <ol>
+        <li>구매 조건을 분석하고 있어요</li>
+        <li>여러 판매처에서 실제 상품을 찾고 있어요</li>
+        <li>중복을 정리하고 우선순위로 점수를 계산해요</li>
+      </ol>
+    </div>
+  );
+}
+
+function EmptyState({ data }) {
+  const noKeys = Object.entries(data.providers).filter(([k]) => k !== 'llm').every(([, v]) => v.state !== 'ok');
+  return (
+    <div className="empty">
+      <h3>{noKeys ? '아직 실제 상품 검색이 연결되지 않았어요' : '조건에 맞는 상품을 찾지 못했어요'}</h3>
+      <p>
+        {noKeys
+          ? '관리자가 서버에 검색 API 키를 설정하면 고르다 안에서 바로 결과를 볼 수 있어요. 지금은 아래 판매처 바로가기로 직접 확인해 주세요.'
+          : '예산이나 상태 조건을 조금 넓히거나 검색어를 바꿔 보세요. 제외된 상품과 판매처별 검색 상태도 아래에서 확인할 수 있어요.'}
+      </p>
+    </div>
+  );
+}
+
+function Intro() {
+  return (
+    <section className="intro">
+      <div className="intro-item"><b>1</b><h3>말하듯 입력</h3><p>예산·용도·브랜드·필수 조건을 AI가 정리해요.</p></div>
+      <div className="intro-item"><b>2</b><h3>실제 상품 검색</h3><p>종합몰·중고·리셀·전문몰·해외 직구를 한 번에 찾아요.</p></div>
+      <div className="intro-item"><b>3</b><h3>내 우선순위로 점수</h3><p>가격·성능·상태·배송 등 중요도를 직접 조절해요.</p></div>
+      <div className="intro-item"><b>4</b><h3>근거와 함께 비교</h3><p>확인된 정보와 확인 불가 정보를 구분해 보여줘요.</p></div>
+    </section>
+  );
+}

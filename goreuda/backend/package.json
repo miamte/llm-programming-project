@@ -1,0 +1,22 @@
+{
+  "name": "goreuda-backend",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "고르다 API 서버: LLM 조건 분석, 실제 상품 검색, 가중치 추천",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  }
+}
