@@ -9,4 +9,4 @@ Node.js 20 이상에서 `npm run build`, `npm test`, `npm start`를 순서대로
 ## 개발 하네스
 [규칙](AGENTS.md) · [프로젝트 개요](docs/project-brief.md) · [Workflow](docs/workflow.md) · [검사 계획](docs/testing.md) · [검토 기록](workspace/harness-review.md)
 
-추가 smoke test: `node tests/smoke.mjs`. 하네스 추가 작업에서는 실행 환경 문제로 새 검사를 미실행 상태로 남겼습니다.
+추가 smoke test: `node tests/smoke.mjs`. 하네스 검사 실행 상태: 미실시.
