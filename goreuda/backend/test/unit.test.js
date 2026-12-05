@@ -136,3 +136,13 @@ test('환율: 설정값 우선, API 실패 시 null', async () => {
   assert.equal(fx.rate, 1391.5);
   assert.match(fx.label, /ExchangeRate-API/);
 });
+
+import { extractUsdPrice, extractRating } from '../src/core/product.js';
+test('해외 가격·평점 추출 (Exa 정리본 형식)', () => {
+  const t = '## Pricing & Reviews Price: 149.99 USD. Rated 4.6 from 2605 reviews.';
+  assert.equal(extractUsdPrice(t), 149.99);
+  assert.deepEqual(extractRating(t), { rating: 4.6, count: 2605 });
+  assert.equal(extractUsdPrice('now $1,299.00 only'), 1299);
+  assert.equal(extractKrwPrice('Price: 239000 KRW'), 239000);
+  assert.equal(extractRating('no rating here'), null);
+});

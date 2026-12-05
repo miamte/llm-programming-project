@@ -64,6 +64,7 @@ export function extractKrwPrice(text = '') {
   const t = String(text);
   const patterns = [
     /(?:₩|KRW)\s?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,9})/i,
+    /([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,9})(?:\.0+)?\s?KRW/i,
     /([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,9})\s?원/,
     /([0-9]+(?:\.[0-9]+)?)\s?만\s?원/,
   ];
@@ -71,17 +72,29 @@ export function extractKrwPrice(text = '') {
     const m = t.match(re);
     if (!m) continue;
     let v = Number(m[1].replace(/,/g, ''));
-    if (i === 2) v = Math.round(v * 10000);
+    if (i === 3) v = Math.round(v * 10000);
     if (v >= 500 && v <= 500_000_000) return v;
   }
   return null;
 }
 
 export function extractUsdPrice(text = '') {
-  const m = String(text).match(/(?:US\s?)?\$\s?([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})?)/);
+  const t = String(text);
+  // Exa 정리본 형식 "Price: 149.99 USD." 을 우선, 그다음 "$149.99" / "149.99 USD"
+  const m = t.match(/Price:\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*USD/i)
+    || t.match(/(?:US\s?)?\$\s?([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})?)/)
+    || t.match(/([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})?)\s?USD\b/);
   if (!m) return null;
   const v = Number(m[1].replace(/,/g, ''));
   return v > 0 && v < 1_000_000 ? v : null;
+}
+
+/** "Rated 4.6 from 2605 reviews" 같은 명시적 평점 표기만 인정합니다. */
+export function extractRating(text = '') {
+  const m = String(text).match(/Rated\s+([0-5](?:\.[0-9])?)\s+(?:out of 5\s+)?from\s+([0-9,]+)\s+reviews?/i)
+    || String(text).match(/평점\s*([0-5](?:\.[0-9])?)\s*\(?\s*(?:리뷰|후기)?\s*([0-9,]+)\s*(?:건|개)?/);
+  if (!m) return null;
+  return { rating: Number(m[1]), count: Number(m[2].replace(/,/g, '')) };
 }
 
 /** 제목·본문에 명시된 표현으로만 거래 유형을 판정합니다. */

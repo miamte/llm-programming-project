@@ -7,7 +7,7 @@
 
 import { fetchJson, ProviderError } from './http.js';
 import {
-  makeProduct, clean, extractKrwPrice, extractUsdPrice, detectMarket, detectConditionGrade, isLikelyListingUrl,
+  makeProduct, clean, extractKrwPrice, extractUsdPrice, extractRating, detectMarket, detectConditionGrade, isLikelyListingUrl,
 } from '../core/product.js';
 import { siteForUrl } from '../sites/catalog.js';
 
@@ -82,6 +82,7 @@ export const exaProvider = {
           price = cfg.usdKrw ? Math.round(usd * cfg.usdKrw) : null;
         }
       }
+      const rated = listing ? extractRating(text) : null;
       const market = detectMarket(`${title} ${text}`, site.market === 'used' ? 'used' : site.market === 'resale' ? 'resale' : 'unknown');
       out.push(makeProduct({
         title,
@@ -94,12 +95,15 @@ export const exaProvider = {
         price,
         currency,
         originalPrice,
+        rating: rated?.rating ?? null,
+        reviewCount: rated?.count ?? null,
         conditionGrade: market === 'used' ? detectConditionGrade(`${title} ${text}`) : null,
         snippet: (r.highlights || []).join(' ') || text.slice(0, 400),
         overseas: site.overseas,
         fieldSources: {
           price: price != null || originalPrice ? 'text' : undefined,
           market: 'text',
+          ...(rated ? { rating: 'text' } : {}),
           overseas: 'catalog',
           ...(originalPrice && price != null ? { fx: cfg.fxLabel || `환율 ${cfg.usdKrw}원/USD 기준 환산` } : {}),
         },
