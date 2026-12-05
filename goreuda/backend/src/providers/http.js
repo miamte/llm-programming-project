@@ -32,6 +32,7 @@ export const ERROR_MESSAGES = {
   invalid_key: 'API 키가 올바르지 않아요.',
   no_credits: 'API 크레딧이 부족해요.',
   rate_limit: '요청 한도에 도달했어요. 잠시 후 다시 시도해 주세요.',
+  quota: '이번 달 무료 검색 횟수를 다 써서 다음 달까지 쉬어요. 바로가기로 확인해 주세요.',
   access: 'API 접근 권한이 없어요.',
   timeout: '응답 시간이 초과됐어요.',
   bad_request: '요청 형식 오류가 발생했어요.',

@@ -79,9 +79,11 @@ function siteCoverage(sites, providerStatus, products, query) {
     const selected = sites.includes(site);
     const base = { id: site.id, name: site.name, group: site.group, groupLabel: GROUPS[site.group], access: site.access, link: searchLink(site, query), limitation: site.limitation };
     if (!selected) return { ...base, state: 'skipped', message: '이번 조건과 관련이 적어 검색하지 않았어요' };
-    if (site.access === 'limited') return { ...base, state: 'limited', message: site.limitation };
+    if (site.access === 'limited' && !counts[site.id]) return { ...base, state: 'limited', message: site.limitation };
     const st = providerStatus[site.provider] || { state: 'skipped' };
-    if (st.state === 'not_configured') return { ...base, state: 'not_configured', message: site.provider === 'coupang' ? site.limitation : `${site.provider === 'ebay' ? 'eBay' : 'Exa 웹 검색'} API 키가 없어 검색하지 못했어요` };
+    // 다른 공급자(예: 구글 쇼핑)를 통해 이 판매처 상품을 찾았다면 검색된 것으로 표시
+    if (st.state !== 'ok' && counts[site.id]) return { ...base, state: 'searched', count: counts[site.id], message: '구글 쇼핑을 통해 찾았어요' };
+    if (st.state === 'not_configured') return { ...base, state: 'not_configured', message: ['coupang', 'serpapi'].includes(site.provider) ? site.limitation : `${site.provider === 'ebay' ? 'eBay' : 'Exa 웹 검색'} API 키가 없어 검색하지 못했어요` };
     if (st.state === 'error') return { ...base, state: 'error', message: st.message };
     return { ...base, state: 'searched', count: counts[site.id] || 0 };
   });

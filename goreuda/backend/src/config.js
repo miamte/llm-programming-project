@@ -10,6 +10,8 @@ export function loadConfig(env = process.env) {
     anthropicBaseUrl: env.ANTHROPIC_BASE_URL || '',
     llmModel: env.GOREUDA_LLM_MODEL || 'claude-opus-5-5',
     exaApiKey: env.EXA_API_KEY || '',
+    serpapiKey: env.SERPAPI_API_KEY || '',
+    serpapiMonthlyLimit: Number(env.SERPAPI_MONTHLY_LIMIT) > 0 ? Number(env.SERPAPI_MONTHLY_LIMIT) : 90,
     coupangAccessKey: env.COUPANG_ACCESS_KEY || '',
     coupangSecretKey: env.COUPANG_SECRET_KEY || '',
     ebayClientId: env.EBAY_CLIENT_ID || '',

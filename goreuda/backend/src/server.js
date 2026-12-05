@@ -11,6 +11,7 @@ app.listen(cfg.port, () => {
   console.log(`고르다 API 서버: http://localhost:${cfg.port}`);
   console.log(`  Claude(조건 분석): ${on(cfg.anthropicApiKey)} · 모델 ${cfg.llmModel}`);
   console.log(`  Exa 웹 검색     : ${on(cfg.exaApiKey)}`);
+  console.log(`  구글 쇼핑(SerpApi): ${on(cfg.serpapiKey)}`);
   console.log(`  쿠팡 파트너스   : ${on(cfg.coupangAccessKey && cfg.coupangSecretKey)}`);
   console.log(`  eBay Browse API : ${on(cfg.ebayClientId && cfg.ebayClientSecret)}`);
 });

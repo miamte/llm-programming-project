@@ -42,6 +42,9 @@ const s = (id, name, group, domain, searchUrl, opts = {}) => ({
 
 export const SITES = [
   // 종합 쇼핑몰 ---------------------------------------------------------
+  s('googleshop', '구글 쇼핑', 'general', 'google.com', 'https://www.google.com/search?tbm=shop&q={q}',
+    { access: 'api', provider: 'serpapi', market: 'mixed', trust: 72,
+      limitation: '구글 쇼핑 결과(쿠팡·네이버 스마트스토어 등 포함)는 SerpApi 키가 있어야 가져올 수 있어요. 무료 요금제 한도 안에서만 사용해요.' }),
   s('naver', '네이버쇼핑', 'general', 'shopping.naver.com', 'https://search.shopping.naver.com/search/all?query={q}',
     { market: 'mixed', trust: 80,
       limitation: '네이버 쇼핑 검색 API가 2026년 7월 31일 종료되어 웹 검색으로만 찾아요. 가격은 원문에서 확인해 주세요.' }),

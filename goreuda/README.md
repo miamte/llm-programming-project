@@ -46,7 +46,8 @@ flowchart LR
  C --> D2[Exa 도메인 제한 검색]
  C --> D3[eBay Browse API]
  C --> D4[쿠팡 파트너스 API]
- D2 & D3 & D4 --> E[URL 정규화·중복 제거]
+ C --> D5[구글 쇼핑 via SerpApi]
+ D2 & D3 & D4 & D5 --> E[URL 정규화·중복 제거]
  E --> V[판매 페이지 직접 확인<br/>사진·가격·품절·삭제]
  V --> F[Claude 근거 기반 평가<br/>관련성·필수조건·품질/성능/디자인/편의성]
  F --> G[필수 조건 필터]
@@ -69,6 +70,7 @@ flowchart LR
 |---|---|---|---|
 | `ANTHROPIC_API_KEY` | 자연어 조건 분석, 상품별 근거 평가·추천 설명 | 권장 (없으면 규칙 기반 간이 분석) | https://console.anthropic.com |
 | `EXA_API_KEY` | 네이버쇼핑·종합몰·중고·리셀·전문몰·해외 사이트 판매 페이지 검색 | **필수 (핵심 데이터원)** | https://dashboard.exa.ai |
+| `SERPAPI_API_KEY` | 구글 쇼핑 한국 결과 — 쿠팡·네이버 스마트스토어·11번가 등 상품을 사진·가격과 함께. 무료 요금제 한도 보호: 같은 검색 24시간 재사용, 월 `SERPAPI_MONTHLY_LIMIT`(기본 90)회에서 자동 중지 | 선택 (**쿠팡·네이버를 보려면 권장**) | https://serpapi.com (무료 요금제) |
 | `COUPANG_ACCESS_KEY` / `COUPANG_SECRET_KEY` | 쿠팡 상품 검색 (공식 가격·이미지·로켓배송). 검색 API 한도가 작아 같은 검색어는 1시간 재사용. 결과에 파트너스 고지 표시 | 선택 | https://partners.coupang.com → 추가기능 > 쿠팡 API |
 | `EBAY_CLIENT_ID` / `EBAY_CLIENT_SECRET` | 해외 직구 실제 가격·상태·배송비 | 선택 | https://developer.ebay.com |
 | `USD_KRW_RATE` | 해외 가격 원화 환산 (예: 1400) | 선택 | — |
