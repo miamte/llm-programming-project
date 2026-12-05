@@ -14,8 +14,8 @@ test('후기 글 요약 → 주의할 점/팁 분류 (Claude 없이)', async () 
   let sent;
   const cfg = { ...loadConfig({}), exaApiKey: 'k' };
   const g = await buildGuide({ parsed: { productType: '일렉기타 가이드1', condition: 'any' }, cfg, fetchImpl: async (u, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify(exaBody)); } });
-  assert.ok(sent.excludeDomains.includes('coupang.com') && sent.excludeDomains.includes('11st.co.kr'));
-  assert.ok(sent.contents.summary.query.includes('주의할 점'));
+  assert.ok(sent.excludeDomains?.includes('coupang.com') || sent.includeDomains?.includes('clien.net'));
+  assert.ok(sent.contents.summary.query.includes('"주의:"'));
   assert.equal(g.by, 'rules');
   assert.equal(g.sources.length, 2);
   assert.ok(g.cautions.some((c) => c.text.includes('넥 휨') && c.sources[0] === 1));
@@ -38,4 +38,13 @@ test('문장 나누기·중복 제거', () => {
   assert.equal(splitSentences('짧음. 이 문장은 충분히 길어서 하나의 항목이 됩니다. 두 번째 문장도 충분히 길어서 항목이 됩니다.').length, 2);
   const g = ruleGuide([{ summary: '배터리 발열 문제가 있다는 후기가 꽤 있습니다.', highlights: [] }, { summary: '배터리 발열 문제가 있다는 후기가 꽤 있습니다.', highlights: [] }]);
   assert.equal(g.cautions.length, 1);
+});
+
+test('"주의:/팁:" 형식 요약과 군더더기 정리', async () => {
+  const { tidy } = await import('../src/core/guide.js');
+  const g = ruleGuide([{ summary: '주의: 저가 이어폰은 연결이 자주 끊길 수 있어요.\n팁: 커널형과 오픈형 중 귀에 맞는 형태를 먼저 고르세요.', highlights: [] }]);
+  assert.equal(g.cautions[0].text, '저가 이어폰은 연결이 자주 끊길 수 있어요.');
+  assert.equal(g.tips[0].text, '커널형과 오픈형 중 귀에 맞는 형태를 먼저 고르세요.');
+  assert.equal(tidy('또한 배터리 수명을 확인하세요.'), '배터리 수명을 확인하세요.');
+  assert.equal(tidy('다음은 이어폰 구매 시 알아둘 점: 착용감을 먼저 보세요.'), '착용감을 먼저 보세요.');
 });

@@ -18,6 +18,26 @@ import { SITES } from '../sites/catalog.js';
 
 const CACHE_MS = 24 * 60 * 60 * 1000;
 const cache = new Map();
+let cacheLoaded = false;
+
+// 서버를 다시 켜도 무료 횟수를 아끼도록 캐시를 파일에도 저장합니다.
+function cacheFile(cfg) { return path.join(path.dirname(usageFile(cfg)), 'serpapi-cache.json'); }
+function loadCache(cfg) {
+  if (cacheLoaded || cfg.serpapiUsage) return;
+  cacheLoaded = true;
+  try {
+    for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(cacheFile(cfg), 'utf8')))) if (Date.now() - v.at < CACHE_MS) cache.set(k, v);
+  } catch { /* 파일 없음 */ }
+}
+function saveCache(cfg) {
+  if (cfg.serpapiUsage) return;
+  try {
+    const obj = {};
+    for (const [k, v] of cache) if (Date.now() - v.at < CACHE_MS) obj[k] = v;
+    fs.mkdirSync(path.dirname(cacheFile(cfg)), { recursive: true });
+    fs.writeFileSync(cacheFile(cfg), JSON.stringify(obj));
+  } catch { /* 저장 실패해도 검색은 계속 */ }
+}
 
 // 구글 쇼핑의 판매처 이름 → 고르다 판매처 id
 const SOURCE_MAP = [
@@ -79,6 +99,7 @@ export const serpapiProvider = {
     if (!this.isConfigured(cfg)) throw new ProviderError('not_configured');
     const q = query.slice(0, 80);
     const key = `${q}|${parsed.condition || 'any'}`;
+    loadCache(cfg);
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_MS) return hit.products.map((p) => ({ ...p, fieldSources: { ...p.fieldSources } }));
 
@@ -124,7 +145,7 @@ export const serpapiProvider = {
       p.verification = { state: 'api', reason: '구글 쇼핑', at: fetchedAt };
       products.push(p);
     }
-    if (products.length) cache.set(key, { at: Date.now(), products });
+    if (products.length) { cache.set(key, { at: Date.now(), products }); saveCache(cfg); }
     return products;
   },
 };

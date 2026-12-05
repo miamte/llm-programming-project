@@ -17,26 +17,47 @@ const cache = new Map();
 // 판매 페이지만 나오는 쇼핑몰·가격비교 사이트는 후기 검색에서 뺍니다.
 const SHOP_DOMAINS = [...new Set(SITES.filter((s) => !['google.com'].includes(s.domain)).map((s) => s.domain))];
 
+const COMMUNITY_DOMAINS = ['clien.net', 'ppomppu.co.kr', 'ruliweb.com', 'fmkorea.com', 'dcinside.com', 'theqoo.net', 'mlbpark.donga.com', 'reddit.com', 'quasarzone.com', 'dvdprime.com', 'tistory.com', 'brunch.co.kr', 'velog.io'];
+
 const CAUTION = /(단점|주의|조심|불편|고장|문제|아쉽|아쉬운|후회|비추|불량|하자|확인해야|확인하세요|체크|피하|약하|무겁|시끄럽|소음|발열|배터리 수명|AS|A\/S|가품|짝퉁|사기)/;
 
 export function splitSentences(text = '') {
   return String(text).split(/(?<=[.!?。])\s+|\n+|(?<=다\.)\s*/).map((s) => clean(s).replace(/^[-•*\d.)\s]+/, '')).filter((s) => s.length >= 12 && s.length <= 180);
 }
 
-/** Claude 없이: 글 요약 문장을 주의할 점과 도움이 되는 정보로 나눕니다. */
+const LEAD = /^(또한|그리고|하지만|다만|특히|그러나|따라서|결론적으로|요약하면|이 글은|글쓴이는|작성자는|필자는)[,\s]*/;
+export function tidy(sent) {
+  let t = clean(sent).replace(/^[^:：]{0,25}(알아둘 점|주의할 점|팁|요약)\s*[:：]\s*/, '').replace(LEAD, '');
+  t = t.replace(/\s*\[\d+\]\s*$/, '').trim();
+  return t.length > 70 ? t.slice(0, 68).replace(/\s\S*$/, '') + '…' : t;
+}
+
+/** Claude 없이: 글 요약을 주의할 점과 도움이 되는 정보로 나눕니다. 여러 글에서 골고루 뽑습니다. */
 export function ruleGuide(sources) {
+  const perSource = sources.map((s, i) => {
+    const items = [];
+    const lines = String(s.summary || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
+    const tagged = lines.filter((l) => /^(주의|팁)\s*[:：]/.test(l));
+    if (tagged.length) {
+      for (const l of tagged) items.push({ kind: l.startsWith('주의') ? 'c' : 't', text: tidy(l.replace(/^(주의|팁)\s*[:：]\s*/, '')) });
+    } else {
+      for (const sent of splitSentences(s.summary || s.highlights.join(' '))) items.push({ kind: CAUTION.test(sent) ? 'c' : 't', text: tidy(sent) });
+    }
+    return items.filter((x) => x.text.length >= 10 && !(/\d[\d,]*\s?원/.test(x.text) && x.text.length < 40)).map((x) => ({ ...x, src: i + 1 }));
+  });
   const cautions = [];
   const tips = [];
   const seen = new Set();
-  sources.forEach((s, i) => {
-    for (const sent of splitSentences(s.summary || s.highlights.join(' '))) {
-      const key = sent.replace(/\s+/g, '').slice(0, 24);
+  for (let round = 0; round < 4; round++) {
+    for (const items of perSource) {
+      const x = items[round];
+      if (!x) continue;
+      const key = x.text.replace(/\s+/g, '').slice(0, 20);
       if (seen.has(key)) continue;
-      if (/\d[\d,]*\s?원/.test(sent) && sent.length < 40) continue; // 가격만 적힌 판매 문구는 빼기
       seen.add(key);
-      (CAUTION.test(sent) ? cautions : tips).push({ text: sent, sources: [i + 1] });
+      (x.kind === 'c' ? cautions : tips).push({ text: x.text, sources: [x.src] });
     }
-  });
+  }
   return { summary: null, cautions: cautions.slice(0, 5), tips: tips.slice(0, 4), checklist: [] };
 }
 
@@ -49,21 +70,28 @@ export async function buildGuide({ parsed, cfg, fetchImpl }) {
 
   const since = new Date(Date.now() - 2 * 365 * 24 * 3600 * 1000).toISOString();
   const used = parsed.condition === 'used' ? ' 중고 거래' : '';
-  const data = await fetchJson('https://api.exa.ai/search', {
+  const contents = {
+    highlights: { numSentences: 2, highlightsPerUrl: 3, query: `${topic} 단점 주의할 점 고장 후회 추천 팁` },
+    summary: { query: `이 글에서 ${topic}을(를) 사려는 사람에게 도움이 되는 내용만 뽑아, 한 줄에 하나씩 최대 4줄로 쓰세요. 각 줄은 "주의:" 또는 "팁:"으로 시작하고 40자 이내의 쉬운 한국어 문장입니다. 글에 없는 내용은 쓰지 마세요.` },
+  };
+  const call = (body) => fetchJson('https://api.exa.ai/search', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': cfg.exaApiKey },
-    body: JSON.stringify({
-      query: `${topic}${used} 구매 후기 장단점 살 때 주의할 점`,
-      type: 'auto',
-      numResults: 8,
-      startPublishedDate: since,
-      excludeDomains: SHOP_DOMAINS,
-      contents: {
-        highlights: { numSentences: 2, highlightsPerUrl: 3, query: `${topic} 단점 주의할 점 고장 후회 추천 팁` },
-        summary: { query: `이 글에서 ${topic}을(를) 사려는 사람이 알아야 할 주의할 점, 단점, 구매 팁만 한국어로 2~3문장으로 요약하세요. 글에 없는 내용은 쓰지 마세요.` },
-      },
-    }),
+    body: JSON.stringify({ type: 'auto', startPublishedDate: since, contents, ...body }),
   }, { fetchImpl, timeoutMs: 25000 });
+  // 실제 사용자 글이 많은 커뮤니티와 일반 후기 글을 나눠 찾아 섞습니다.
+  const [community, general] = await Promise.allSettled([
+    call({ query: `${topic}${used} 후기 단점 추천`, numResults: 4, includeDomains: COMMUNITY_DOMAINS }),
+    call({ query: `${topic}${used} 구매 후기 장단점 살 때 주의할 점`, numResults: 6, excludeDomains: [...SHOP_DOMAINS, ...COMMUNITY_DOMAINS] }),
+  ]);
+  if (community.status === 'rejected' && general.status === 'rejected') throw general.reason;
+  const results = [];
+  const a = community.status === 'fulfilled' ? community.value.results || [] : [];
+  const b = general.status === 'fulfilled' ? general.value.results || [] : [];
+  const seenUrl = new Set();
+  const push = (r) => { if (r && !seenUrl.has(r.url)) { seenUrl.add(r.url); results.push(r); } };
+  for (let i = 0; i < Math.max(a.length, b.length); i++) { push(a[i]); push(b[i]); }
+  const data = { results };
 
   const sources = (data.results || [])
     .filter((r) => r.url && r.title)
