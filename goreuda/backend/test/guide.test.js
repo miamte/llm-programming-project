@@ -48,3 +48,13 @@ test('"주의:/팁:" 형식 요약과 군더더기 정리', async () => {
   assert.equal(tidy('또한 배터리 수명을 확인하세요.'), '배터리 수명을 확인하세요.');
   assert.equal(tidy('다음은 이어폰 구매 시 알아둘 점: 착용감을 먼저 보세요.'), '착용감을 먼저 보세요.');
 });
+
+test('한 줄에 붙은 주의/팁 꼬리표, Summary 표기, 특정 모델 문장 처리', async () => {
+  const { parseSummary } = await import('../src/core/guide.js');
+  const items = parseSummary('Summary: - 입문용은 넥 상태와 무게가 중요합니다. 주의: 앰프·케이블 포함 여부를 확인하세요. 팁: 픽업 구성을 먼저 정하세요. 주의: EQ 자유도가 이 가격대에서 가장 큰 강점이다.');
+  assert.deepEqual(items.map((x) => x.kind), ['t', 'c', 't', 't']);
+  assert.ok(items.every((x) => !/주의:|팁:|Summary/.test(x.text)));
+  const g = ruleGuide([{ summary: '주의: 입문자용으로 마크제임스 VS350이 적합합니다. 팁: 구매 전 넥이 휘었는지 꼭 확인하세요.', highlights: [] }]);
+  assert.equal(g.cautions.length + g.tips.length, 1);
+  assert.match(g.tips[0]?.text || g.cautions[0].text, /넥이 휘었는지/);
+});

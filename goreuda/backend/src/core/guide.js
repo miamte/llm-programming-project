@@ -26,6 +26,27 @@ export function splitSentences(text = '') {
 }
 
 const LEAD = /^(또한|그리고|하지만|다만|특히|그러나|따라서|결론적으로|요약하면|이 글은|글쓴이는|작성자는|필자는)[,\s]*/;
+const POSITIVE = /(강점|장점|좋습|좋아요|좋다|추천|적합|최강|우수|만족)/;
+// 모델명(VS350, AZ100, E-100)이나 점수("176점")가 들어간 문장은 특정 제품 이야기로 봅니다.
+const MODEL_SPECIFIC = /([A-Za-z]{1,6}-?\d{2,4}[A-Za-z]?\b)|(\d+점\))|(\bPro\b|\bPlus\b)/;
+
+/** Exa 요약에서 "주의:/팁:" 꼬리표 단위로 나눠 각각 분류합니다. 한 줄에 여러 항목이 붙어 와도 처리합니다. */
+export function parseSummary(summary) {
+  const text = String(summary).replace(/Summary\s*[:：]\s*/gi, ' ').replace(/(^|\n)\s*[-•*]\s*/g, '$1').replace(/\s+-\s+(?=(주의|팁|주)\s*[:：])/g, ' ');
+  const parts = text.split(/(?=(?:주의|팁|주)\s*[:：])/).map((x) => x.trim()).filter(Boolean);
+  const out = [];
+  for (const part of parts) {
+    const m = part.match(/^(주의|팁|주)\s*[:：]\s*([\s\S]*)$/);
+    const body = m ? m[2] : part;
+    for (const sent of splitSentences(body).slice(0, m ? 1 : 2)) {
+      let kind = m ? (m[1] === '팁' ? 't' : 'c') : CAUTION.test(sent) ? 'c' : 't';
+      if (kind === 'c' && POSITIVE.test(sent) && !CAUTION.test(sent)) kind = 't'; // "강점이다"는 주의가 아님
+      out.push({ kind, text: tidy(sent) });
+    }
+  }
+  return out;
+}
+
 export function tidy(sent) {
   let t = clean(sent).replace(/^[^:：]{0,25}(알아둘 점|주의할 점|팁|요약)\s*[:：]\s*/, '').replace(LEAD, '');
   t = t.replace(/\s*\[\d+\]\s*$/, '').trim();
@@ -35,15 +56,12 @@ export function tidy(sent) {
 /** Claude 없이: 글 요약을 주의할 점과 도움이 되는 정보로 나눕니다. 여러 글에서 골고루 뽑습니다. */
 export function ruleGuide(sources) {
   const perSource = sources.map((s, i) => {
-    const items = [];
-    const lines = String(s.summary || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
-    const tagged = lines.filter((l) => /^(주의|팁)\s*[:：]/.test(l));
-    if (tagged.length) {
-      for (const l of tagged) items.push({ kind: l.startsWith('주의') ? 'c' : 't', text: tidy(l.replace(/^(주의|팁)\s*[:：]\s*/, '')) });
-    } else {
-      for (const sent of splitSentences(s.summary || s.highlights.join(' '))) items.push({ kind: CAUTION.test(sent) ? 'c' : 't', text: tidy(sent) });
-    }
-    return items.filter((x) => x.text.length >= 10 && !(/\d[\d,]*\s?원/.test(x.text) && x.text.length < 40)).map((x) => ({ ...x, src: i + 1 }));
+    const items = parseSummary(s.summary || '');
+    if (!items.length) for (const sent of splitSentences(s.highlights.join(' '))) items.push({ kind: CAUTION.test(sent) ? 'c' : 't', text: tidy(sent) });
+    return items
+      .filter((x) => x.text.length >= 10 && !(/\d[\d,]*\s?원/.test(x.text) && x.text.length < 40))
+      .filter((x) => !MODEL_SPECIFIC.test(x.text)) // 특정 제품 리뷰 문장은 일반 조언이 아니므로 뺌
+      .map((x) => ({ ...x, src: i + 1 }));
   });
   const cautions = [];
   const tips = [];
