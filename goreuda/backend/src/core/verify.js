@@ -50,6 +50,26 @@ const firstImage = (img) => {
   return img.url || img.contentUrl || null;
 };
 
+// 삭제 문구는 페이지 제목·설명·첫 제목(h1)에서만 찾습니다.
+// Next.js 같은 사이트는 모든 페이지 HTML에 숨겨진 404 템플릿("페이지를 찾을 수 없습니다")이 들어 있어
+// 본문 전체를 검사하면 판매 중인 상품까지 삭제로 잘못 판정합니다.
+function visibleHeadline(html, title) {
+  const h1 = html.match(/<h1[^>]*>([\s\S]{0,300}?)<\/h1>/i)?.[1]?.replace(/<[^>]+>/g, ' ') ?? '';
+  return [title, meta(html, 'og:description') || meta(html, 'description') || '', h1].join(' ');
+}
+
+// 사이트별 판매 상태 값 (화면 문구보다 정확함)
+function siteStatus(html, pageUrl) {
+  let host = '';
+  try { host = new URL(pageUrl).hostname; } catch { return null; }
+  if (/(^|\.)joongna\.com$/.test(host)) {
+    // 중고나라: productStatus 0 판매중, 3 판매완료 (실제 페이지로 확인)
+    const m = html.match(/\\?"productStatus\\?"\s*:\s*(\d+)/);
+    if (m) return m[1] === '3' ? 'soldout' : 'ok';
+  }
+  return null;
+}
+
 /** HTML 한 장에서 확인 가능한 정보만 뽑습니다. 없으면 null. */
 export function parseProductPage(html, pageUrl) {
   const ld = findProductLd(html);
@@ -69,7 +89,9 @@ export function parseProductPage(html, pageUrl) {
   let state = 'ok';
   if (/(OutOfStock|SoldOut|Discontinued)/i.test(availability)) state = 'soldout';
   else if (SOLD_TITLE.test(title) && /(거래|판매)\s?완료|sold\s?out/i.test(title)) state = 'soldout';
-  else if (GONE_TEXT.test(title) || GONE_TEXT.test(html.slice(0, 200_000).replace(/<script[\s\S]*?<\/script>/gi, ''))) state = 'removed';
+  else if (GONE_TEXT.test(visibleHeadline(html, title))) state = 'removed';
+  const site = siteStatus(html, pageUrl);
+  if (site) state = site;
 
   return {
     state,
@@ -99,7 +121,7 @@ async function readLimited(res) {
   return new TextDecoder('utf-8').decode(Buffer.concat(chunks.map((c) => Buffer.from(c))));
 }
 
-export async function checkPage(url, { fetchImpl = globalThis.fetch, timeoutMs = 6000 } = {}) {
+export async function checkPage(url, { fetchImpl = globalThis.fetch, timeoutMs = 4500 } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -123,7 +145,7 @@ export async function checkPage(url, { fetchImpl = globalThis.fetch, timeoutMs =
 }
 
 /** 후보 상품들의 판매 페이지를 동시에(최대 concurrency개) 확인하고 상품 정보를 보강합니다. */
-export async function verifyProducts(products, { fetchImpl, limit = 36, concurrency = 8, fx } = {}) {
+export async function verifyProducts(products, { fetchImpl, limit = 36, concurrency = 12, fx } = {}) {
   const targets = products.slice(0, limit);
   const checkedAt = new Date().toISOString();
   let i = 0;
@@ -140,9 +162,10 @@ export async function verifyProducts(products, { fetchImpl, limit = 36, concurre
       if (r.image && !p.image) { p.image = r.image; p.fieldSources.image = 'page'; changed = true; }
       if (r.price != null && (p.price == null || p.fieldSources.price === 'text')) {
         p.price = r.price; p.fieldSources.price = 'page'; changed = true;
-      } else if (r.foreignPrice && p.price == null && r.foreignPrice.currency === 'USD' && fx?.rate) {
-        p.originalPrice = r.foreignPrice; p.price = Math.round(r.foreignPrice.value * fx.rate);
-        p.fieldSources.price = 'page'; p.fieldSources.fx = fx.label; changed = true;
+      } else if (r.foreignPrice && p.price == null && ((r.foreignPrice.currency === 'USD' && fx?.rate) || (r.foreignPrice.currency === 'JPY' && fx?.jpy))) {
+        const rate = r.foreignPrice.currency === 'USD' ? fx.rate : fx.jpy;
+        p.originalPrice = r.foreignPrice; p.price = Math.round(r.foreignPrice.value * rate);
+        p.fieldSources.price = 'page'; p.fieldSources.fx = r.foreignPrice.currency === 'JPY' ? `환율 ${fx.jpy}원/엔 기준 환산` : fx.label; changed = true;
       }
       if (r.rating != null && p.rating == null) { p.rating = r.rating; p.reviewCount = r.reviewCount; p.fieldSources.rating = 'page'; changed = true; }
       if (r.brand && !p.brand) { p.brand = r.brand; p.fieldSources.brand = 'page'; }

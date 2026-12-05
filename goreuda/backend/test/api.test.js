@@ -98,7 +98,7 @@ test('검색 → 분석 → 중복 제거 → 필터 → 점수', async () => {
   assert.ok(d.groups.length >= 1);
   // 판매처 커버리지에 제한 사이트 표시
   const coupang = d.coverage.find((c) => c.id === 'coupang');
-  assert.equal(coupang.state, 'limited');
+  assert.equal(coupang.state, 'not_configured');
   assert.ok(coupang.link.includes('coupang.com'));
   // 국내만 원하는 조건(includeOverseas=false) → 해외 사이트 검색 안 함
   assert.equal(d.coverage.find((c) => c.id === 'amazon').state, 'skipped');

@@ -7,7 +7,7 @@
 
 import { fetchJson, ProviderError } from './http.js';
 import {
-  makeProduct, clean, extractKrwPrice, extractUsdPrice, extractRating, detectMarket, detectConditionGrade, isLikelyListingUrl,
+  makeProduct, clean, extractKrwPrice, extractUsdPrice, extractJpyPrice, extractRating, detectMarket, detectConditionGrade, isLikelyListingUrl,
 } from '../core/product.js';
 import { siteForUrl } from '../sites/catalog.js';
 
@@ -86,6 +86,12 @@ export const exaProvider = {
         if (usd != null) {
           originalPrice = { value: usd, currency: 'USD' };
           price = cfg.usdKrw ? Math.round(usd * cfg.usdKrw) : null;
+        } else {
+          const jpy = extractJpyPrice(text);
+          if (jpy != null) {
+            originalPrice = { value: jpy, currency: 'JPY' };
+            price = cfg.jpyKrw ? Math.round(jpy * cfg.jpyKrw) : null;
+          }
         }
       }
       const rated = listing ? extractRating(text) : null;
@@ -111,7 +117,7 @@ export const exaProvider = {
           market: 'text',
           ...(rated ? { rating: 'text' } : {}),
           overseas: 'catalog',
-          ...(originalPrice && price != null ? { fx: cfg.fxLabel || `환율 ${cfg.usdKrw}원/USD 기준 환산` } : {}),
+          ...(originalPrice && price != null ? { fx: originalPrice.currency === 'JPY' ? `환율 ${cfg.jpyKrw}원/엔 기준 환산` : cfg.fxLabel || `환율 ${cfg.usdKrw}원/USD 기준 환산` } : {}),
         },
         fetchedAt,
         isListing: listing,

@@ -10,6 +10,8 @@ export function loadConfig(env = process.env) {
     anthropicBaseUrl: env.ANTHROPIC_BASE_URL || '',
     llmModel: env.GOREUDA_LLM_MODEL || 'claude-opus-5-5',
     exaApiKey: env.EXA_API_KEY || '',
+    coupangAccessKey: env.COUPANG_ACCESS_KEY || '',
+    coupangSecretKey: env.COUPANG_SECRET_KEY || '',
     ebayClientId: env.EBAY_CLIENT_ID || '',
     ebayClientSecret: env.EBAY_CLIENT_SECRET || '',
     usdKrw: Number(env.USD_KRW_RATE || 0) || null, // 해외 가격 원화 환산용. 비워 두면 원화 환산을 하지 않습니다.

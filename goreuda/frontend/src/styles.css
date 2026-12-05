@@ -329,3 +329,5 @@ input[type=range] { width: 100%; accent-color: var(--sage-600); }
   .card-actions .icon:last-child { display: none; }
   .results-head { flex-direction: row; align-items: center; justify-content: space-between; }
 }
+
+.disclosure { margin: 14px 0 0; font-size: 12px; color: var(--ink-3); background: var(--sage-25); border-radius: 10px; padding: 8px 12px; }

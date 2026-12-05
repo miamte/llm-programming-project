@@ -198,6 +198,10 @@ export default function App() {
             ))}
           </div>
 
+          {data.results.some((p) => p.affiliate === 'coupang') && (
+            <p className="disclosure">쿠팡 상품 링크는 쿠팡 파트너스 활동의 일환으로, 이를 통해 구매하면 운영자가 일정액의 수수료를 받을 수 있어요. 구매 가격에는 영향이 없어요.</p>
+          )}
+
           {data.groups?.length > 0 && <SameModelTable groups={data.groups} products={data.results} />}
 
           <details className="panel subtle more">
@@ -268,7 +272,7 @@ function ConditionBar({ parsed, criteria, weights, open, onToggle }) {
 
 const MAJOR = ['coupang', 'naver', 'smartstore', '11st', 'gmarket'];
 function QuickLinks({ coverage }) {
-  const items = (coverage || []).filter((c) => MAJOR.includes(c.id) && (c.state === 'limited' || (c.state === 'searched' && !c.count)));
+  const items = (coverage || []).filter((c) => MAJOR.includes(c.id) && (c.state === 'limited' || c.state === 'not_configured' || c.state === 'error' || (c.state === 'searched' && !c.count)));
   if (!items.length) return null;
   return (
     <p className="quicklinks">

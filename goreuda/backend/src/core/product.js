@@ -89,6 +89,17 @@ export function extractUsdPrice(text = '') {
   return v > 0 && v < 1_000_000 ? v : null;
 }
 
+/** 엔화 가격: "¥12,345", "12,345円", "Price: 12345 JPY" 같은 명확한 표기만 인정합니다. */
+export function extractJpyPrice(text = '') {
+  const t = String(text);
+  const m = t.match(/Price:\s*([0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)\s*JPY/i)
+    || t.match(/[¥￥]\s?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,7})(?![0-9])/)
+    || t.match(/([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,7})\s?円/);
+  if (!m) return null;
+  const v = Number(m[1].replace(/,/g, ''));
+  return v >= 100 && v < 100_000_000 ? v : null;
+}
+
 /** "Rated 4.6 from 2605 reviews" 같은 명시적 평점 표기만 인정합니다. */
 export function extractRating(text = '') {
   const m = String(text).match(/Rated\s+([0-5](?:\.[0-9])?)\s+(?:out of 5\s+)?from\s+([0-9,]+)\s+reviews?/i)

@@ -81,7 +81,7 @@ function siteCoverage(sites, providerStatus, products, query) {
     if (!selected) return { ...base, state: 'skipped', message: '이번 조건과 관련이 적어 검색하지 않았어요' };
     if (site.access === 'limited') return { ...base, state: 'limited', message: site.limitation };
     const st = providerStatus[site.provider] || { state: 'skipped' };
-    if (st.state === 'not_configured') return { ...base, state: 'not_configured', message: `${site.provider === 'ebay' ? 'eBay' : 'Exa 웹 검색'} API 키가 없어 검색하지 못했어요` };
+    if (st.state === 'not_configured') return { ...base, state: 'not_configured', message: site.provider === 'coupang' ? site.limitation : `${site.provider === 'ebay' ? 'eBay' : 'Exa 웹 검색'} API 키가 없어 검색하지 못했어요` };
     if (st.state === 'error') return { ...base, state: 'error', message: st.message };
     return { ...base, state: 'searched', count: counts[site.id] || 0 };
   });
@@ -100,7 +100,7 @@ export async function runSearch({ text, weights: userWeights, overrides = {}, cf
   let fx = null;
   if (sites.some((s) => s.overseas)) {
     fx = await getUsdKrw(cfg, fetchImpl);
-    if (fx) runCfg = { ...cfg, usdKrw: fx.rate, fxLabel: fx.label };
+    if (fx) runCfg = { ...cfg, usdKrw: fx.rate, jpyKrw: fx.jpy ?? cfg.jpyKrw ?? null, fxLabel: fx.label };
   }
   const { products: rawProducts, status, cached } = await runProviders({ query, parsed, sites, cfg: runCfg, fetchImpl });
   const { products: unique, removed } = dedupeProducts(rawProducts);
@@ -113,6 +113,7 @@ export async function runSearch({ text, weights: userWeights, overrides = {}, cf
       .filter((p) => p.isListing && !p.verification && hardFilter(p, parsed).ok)
       .sort((a, b) => Number(b.price != null) - Number(a.price != null));
     verifyStats = await verifyProducts(targets, { fetchImpl: cfg.verifyFetch || fetchImpl, limit: cfg.verifyLimit ?? 40, fx });
+    // 판매 페이지에서 새로 얻은 가격으로 예산 조건을 다시 봅니다 (hardFilter는 rankProducts에서 다시 실행됨).
   }
 
   // LLM 평가는 비용이 들기 때문에, 필수 조건을 통과한 상품 중 최대 30개만 보냅니다.

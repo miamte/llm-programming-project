@@ -48,8 +48,8 @@ export const SITES = [
   s('smartstore', '네이버 스마트스토어', 'general', 'smartstore.naver.com', 'https://search.shopping.naver.com/search/all?query={q}',
     { trust: 70 }),
   s('coupang', '쿠팡', 'general', 'coupang.com', 'https://www.coupang.com/np/search?q={q}',
-    { access: 'limited', trust: 82,
-      limitation: '쿠팡 상품 API는 쿠팡 파트너스 승인이 필요하고, 웹 검색 색인이 차단되어 있어 고르다 안에서 직접 검색할 수 없어요. 바로가기로 확인해 주세요.' }),
+    { access: 'api', provider: 'coupang', market: 'new', trust: 82,
+      limitation: '쿠팡은 웹 검색 색인을 막고 있어서, 쿠팡 파트너스 API 키가 있어야 고르다 안에서 검색할 수 있어요. 키가 없으면 바로가기로 확인해 주세요.' }),
   s('gmarket', 'G마켓', 'general', 'gmarket.co.kr', 'https://www.gmarket.co.kr/n/search?keyword={q}', { trust: 75 }),
   s('auction', '옥션', 'general', 'auction.co.kr', 'https://browse.auction.co.kr/search?keyword={q}', { trust: 75 }),
   s('11st', '11번가', 'general', '11st.co.kr', 'https://search.11st.co.kr/pc/total-search?kwd={q}', { trust: 75 }),
@@ -143,6 +143,8 @@ export function selectSites(parsed) {
   return SITES.filter((site) => {
     if (cond === 'new' && (site.market === 'used')) return false;
     if (cond === 'used' && site.market === 'new') return false;
+    // 가격비교 사이트의 '(중고)' 페이지 가격은 대부분 새 제품 가격이라 중고 검색에서는 뺍니다.
+    if (cond === 'used' && site.group === 'compare') return false;
     if (cond === 'resale' && !['resale', 'mixed', 'compare'].includes(site.market)) return false;
     if (parsed.includeOverseas === false && site.overseas) return false;
     if (site.categories.includes('all')) return true;

@@ -33,7 +33,7 @@ test('og 메타 태그만 있는 페이지, 상대 경로·http 이미지는 처
 });
 
 test('삭제된 상품·거래완료 표시 감지', () => {
-  assert.equal(parseProductPage(html('<title>쇼핑몰</title>', '<p>삭제된 상품입니다.</p>'), 'https://a.com/p').state, 'removed');
+  assert.equal(parseProductPage(html('<title>쇼핑몰</title><meta name="description" content="삭제된 상품입니다.">'), 'https://a.com/p').state, 'removed');
   assert.equal(parseProductPage(html('<title>[거래완료] 깁슨 레스폴</title>'), 'https://a.com/p').state, 'soldout');
   assert.equal(parseProductPage(html('<title>깁슨 레스폴</title>', '<p>품절 시 알림 받기</p>'), 'https://a.com/p').state, 'ok');
 });
@@ -70,4 +70,15 @@ test('verifyProducts: 정보 보강, 삭제 상품은 필수 조건에서 제외
   assert.equal(c.verification.state, 'removed');
   assert.equal(hardFilter(c, {}).ok, false);
   assert.match(hardFilter(c, {}).reason, /삭제/);
+});
+
+test('숨은 404 템플릿 문구로 판매 중 상품을 삭제로 오판하지 않음 (중고나라 회귀)', () => {
+  const body = '<div style="display:none"><p>페이지를 찾을 수 없습니다.</p></div><h1>일렉기타 + 기타케이스 세트</h1>';
+  const live = parseProductPage(html('<title>일렉기타 + 기타케이스 세트 | 중고나라</title>' + '<script id="__NEXT_DATA__">{"productStatus":0}</script>', body), 'https://web.joongna.com/product/221700841');
+  assert.equal(live.state, 'ok');
+  const sold = parseProductPage(html('<title>쉑터 C-1 | 중고나라</title><script id="__NEXT_DATA__">{"product":{"productStatus":3}}</script>', body), 'https://web.joongna.com/product/1');
+  assert.equal(sold.state, 'soldout');
+  // 일반 사이트도 본문 깊숙한 문구가 아니라 제목·설명·h1 기준으로만 판단
+  assert.equal(parseProductPage(html('<title>상품</title>', body.replace('<h1>일렉기타 + 기타케이스 세트</h1>', '')), 'https://a.com/p').state, 'ok');
+  assert.equal(parseProductPage(html('<title>쇼핑몰</title>', '<h1>삭제된 상품입니다</h1>'), 'https://a.com/p').state, 'removed');
 });
