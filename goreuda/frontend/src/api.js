@@ -32,6 +32,7 @@ const serverApi = {
   health: () => request('/api/health'),
   search: (query, opts = {}) => request('/api/search', { method: 'POST', body: { query, ...opts } }),
   rescore: (id, weights, overrides) => request(`/api/search/${id}/rescore`, { method: 'POST', body: { weights, overrides } }),
+  guide: (query, parsed) => request('/api/guide', { method: 'POST', body: { query, parsed } }),
   history: () => request('/api/history'),
   clearHistory: () => request('/api/history', { method: 'DELETE' }),
   savePreference: (category, weights) => request(`/api/preferences/${category}`, { method: 'PUT', body: { weights } }),

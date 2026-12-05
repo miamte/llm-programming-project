@@ -1,0 +1,41 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildGuide, ruleGuide, splitSentences } from '../src/core/guide.js';
+import { loadConfig } from '../src/config.js';
+
+const exaBody = { results: [
+  { url: 'https://blog.example.com/guitar-review', title: '입문용 일렉기타 6개월 사용 후기', publishedDate: '2026-03-01T00:00:00Z',
+    summary: '입문용 일렉기타는 넥 휨과 플랫 마감 불량 후기가 많아 받자마자 셋업을 받는 것이 좋다. 풀패키지에 포함된 앰프는 품질이 낮다는 평이 많다.', highlights: [] },
+  { url: 'https://community.example.com/123', title: '일렉기타 처음 살 때 팁', publishedDate: '2025-11-02T00:00:00Z',
+    summary: '처음에는 싱글 픽업 모델이 다양한 장르를 연습하기에 무난하다는 의견이 많다. 중고로 살 때는 넥 상태와 픽업 잡음을 꼭 확인해야 한다.', highlights: [] },
+] };
+
+test('후기 글 요약 → 주의할 점/팁 분류 (Claude 없이)', async () => {
+  let sent;
+  const cfg = { ...loadConfig({}), exaApiKey: 'k' };
+  const g = await buildGuide({ parsed: { productType: '일렉기타 가이드1', condition: 'any' }, cfg, fetchImpl: async (u, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify(exaBody)); } });
+  assert.ok(sent.excludeDomains.includes('coupang.com') && sent.excludeDomains.includes('11st.co.kr'));
+  assert.ok(sent.contents.summary.query.includes('주의할 점'));
+  assert.equal(g.by, 'rules');
+  assert.equal(g.sources.length, 2);
+  assert.ok(g.cautions.some((c) => c.text.includes('넥 휨') && c.sources[0] === 1));
+  assert.ok(g.cautions.some((c) => c.text.includes('확인해야') && c.sources[0] === 2));
+  assert.ok(g.tips.some((t) => t.text.includes('싱글 픽업')));
+  // 24시간 캐시
+  const again = await buildGuide({ parsed: { productType: '일렉기타 가이드1', condition: 'any' }, cfg, fetchImpl: async () => { throw new Error('호출되면 안 됨'); } });
+  assert.equal(again.cached, true);
+});
+
+test('글이 없으면 빈 가이드, 키 없으면 not_configured', async () => {
+  const cfg = { ...loadConfig({}), exaApiKey: 'k' };
+  const g = await buildGuide({ parsed: { productType: '없는상품xyz', condition: 'any' }, cfg, fetchImpl: async () => new Response(JSON.stringify({ results: [] })) });
+  assert.equal(g.sources.length, 0);
+  assert.equal(g.cautions.length, 0);
+  await assert.rejects(buildGuide({ parsed: { productType: 'x' }, cfg: loadConfig({}) }), (e) => e.code === 'not_configured');
+});
+
+test('문장 나누기·중복 제거', () => {
+  assert.equal(splitSentences('짧음. 이 문장은 충분히 길어서 하나의 항목이 됩니다. 두 번째 문장도 충분히 길어서 항목이 됩니다.').length, 2);
+  const g = ruleGuide([{ summary: '배터리 발열 문제가 있다는 후기가 꽤 있습니다.', highlights: [] }, { summary: '배터리 발열 문제가 있다는 후기가 꽤 있습니다.', highlights: [] }]);
+  assert.equal(g.cautions.length, 1);
+});

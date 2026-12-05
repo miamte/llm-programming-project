@@ -331,3 +331,23 @@ input[type=range] { width: 100%; accent-color: var(--sage-600); }
 }
 
 .disclosure { margin: 14px 0 0; font-size: 12px; color: var(--ink-3); background: var(--sage-25); border-radius: 10px; padding: 8px 12px; }
+
+/* 구매 가이드 */
+.guide { background: var(--white); border: 1px solid var(--sage-200); border-left: 4px solid var(--sage-500); border-radius: 14px; padding: 14px 16px; margin-bottom: 18px; }
+.guide.loading { border-left-color: var(--sage-200); }
+.guide-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.guide h3 { font-size: 16px; }
+.guide h4 { font-size: 13px; margin: 8px 0 4px; }
+.g-caution { color: #9a5b12; }
+.g-tip { color: var(--sage-700); }
+.guide-summary { margin: 4px 0 6px; font-size: 14px; color: var(--ink-2); line-height: 1.55; }
+.guide-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; }
+.guide ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.refs { white-space: nowrap; }
+.refs a { display: inline-grid; place-items: center; min-width: 17px; height: 17px; font-size: 10px; font-weight: 700; border-radius: 5px; background: var(--sage-100); color: var(--sage-700); text-decoration: none; margin-left: 2px; padding: 0 3px; vertical-align: 1px; }
+.guide-check { margin-top: 6px; }
+.guide-sources { margin: 10px 0 6px; padding-left: 20px; font-size: 13px; display: grid; gap: 3px; }
+.guide-sources a { text-decoration: none; }
+.guide .linkish { font-size: 13px; margin-top: 8px; }
+.guide-note { margin: 6px 0 0; font-size: 11px; color: var(--ink-3); }
+@media (max-width: 760px) { .guide-cols { grid-template-columns: 1fr; } }

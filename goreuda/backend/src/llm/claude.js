@@ -2,7 +2,7 @@
 // 필요 키: ANTHROPIC_API_KEY (서버 환경변수)
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import { ParsedQuerySchema, ProductAnalysisSchema } from './schemas.js';
+import { ParsedQuerySchema, ProductAnalysisSchema, GuideSchema } from './schemas.js';
 
 let client = null;
 let clientKey = null;
@@ -82,4 +82,25 @@ ${JSON.stringify(payload, null, 0)}
     messages: [{ role: 'user', content: userContent }],
   });
   return ensureOk(response);
+}
+
+const GUIDE_SYSTEM = `당신은 쇼핑 도우미 '고르다'의 구매 가이드 작성자입니다.
+주어진 후기·커뮤니티 글 요약만 근거로, 이 상품을 사려는 사람에게 도움이 되는 정보를 짧게 정리합니다.
+절대 규칙:
+- 글에 없는 내용, 수치, 모델 평가를 지어내지 않습니다. 각 항목에 근거 글 번호를 답니다.
+- 여러 글에서 공통으로 나온 내용을 우선합니다. 특정 판매자 광고 문구는 쓰지 않습니다.
+- 근거가 약하면 항목 수를 줄입니다. 모든 문장은 쉬운 한국어로 씁니다.`;
+
+export async function summarizeGuideWithClaude({ topic, parsed, sources }, cfg) {
+  const docs = sources.map((s, i) => `[${i + 1}] ${s.title} (${s.site}${s.publishedDate ? ', ' + s.publishedDate.slice(0, 10) : ''})\n요약: ${s.summary}\n발췌: ${s.highlights.join(' / ')}`).join('\n\n');
+  const response = await getClient(cfg).messages.parse({
+    model: cfg.llmModel,
+    max_tokens: 4000,
+    output_config: { effort: 'low', format: zodOutputFormat(GuideSchema) },
+    system: GUIDE_SYSTEM,
+    messages: [{ role: 'user', content: `찾는 상품: ${topic}${parsed.condition === 'used' ? ' (중고)' : ''}\n예산: ${parsed.budgetMax ?? '제한 없음'}\n\n글 목록:\n${docs}` }],
+  });
+  const out = ensureOk(response);
+  const valid = (pts) => pts.map((p) => ({ ...p, sources: p.sources.filter((n) => n >= 1 && n <= sources.length) })).filter((p) => p.sources.length);
+  return { summary: out.summary, cautions: valid(out.cautions).slice(0, 5), tips: valid(out.tips).slice(0, 4), checklist: out.checklist.slice(0, 4) };
 }

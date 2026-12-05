@@ -58,6 +58,7 @@ export const previewApi = {
     };
   },
   rescore: async (id, weights) => ({ results: [], weights }),
+  guide: async () => ({ unavailable: true, message: '미리보기에서는 후기를 불러오지 않아요.' }),
   history: async () => ({ items: store.get('goreuda.history', []) }),
   clearHistory: async () => { store.set('goreuda.history', []); return { ok: true }; },
   savePreference: async (category, weights) => { const p = store.get('goreuda.prefs', {}); p[category] = weights; store.set('goreuda.prefs', p); return { ok: true }; },

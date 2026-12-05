@@ -6,6 +6,7 @@ import { CRITERIA, CATEGORY_PROFILES } from './core/criteria.js';
 import { SITES, GROUPS, searchLink } from './sites/catalog.js';
 import { PROVIDERS } from './providers/index.js';
 import { isLlmConfigured } from './llm/claude.js';
+import { buildGuide } from './core/guide.js';
 
 const CLIENT_RE = /^[a-zA-Z0-9-]{8,64}$/;
 
@@ -55,6 +56,22 @@ export function createApp({ cfg, store, fetchImpl }) {
     if (!text || text.length > 300) return res.status(400).json({ error: 'invalid_query', message: '검색 문장은 1~300자로 입력해 주세요.' });
     const { parsed, warning } = await analyzeQuery(text, cfg);
     res.json({ parsed, suggestedWeights: suggestedWeights(parsed), warning });
+  });
+
+  // 구매 가이드: 검색 결과와 따로 불러와 결과 화면이 늦어지지 않게 합니다.
+  app.post('/api/guide', async (req, res) => {
+    const text = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
+    if (!text || text.length > 300) return res.status(400).json({ error: 'invalid_query', message: '검색 문장은 1~300자로 입력해 주세요.' });
+    try {
+      const parsed = req.body.parsed && typeof req.body.parsed.productType === 'string'
+        ? { productType: String(req.body.parsed.productType).slice(0, 40), purpose: req.body.parsed.purpose ? String(req.body.parsed.purpose).slice(0, 40) : null, condition: ['any', 'new', 'used', 'resale'].includes(req.body.parsed.condition) ? req.body.parsed.condition : 'any', budgetMax: Number.isFinite(Number(req.body.parsed.budgetMax)) && req.body.parsed.budgetMax != null ? Number(req.body.parsed.budgetMax) : null }
+        : (await analyzeQuery(text, cfg)).parsed;
+      res.json(await buildGuide({ parsed, cfg, fetchImpl }));
+    } catch (e) {
+      if (e.code === 'not_configured') return res.json({ unavailable: true, message: 'Exa 키가 없어 후기를 찾을 수 없어요.' });
+      console.error('[guide]', e.code || e.message);
+      res.json({ unavailable: true, message: '후기를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' });
+    }
   });
 
   app.post('/api/search', async (req, res) => {

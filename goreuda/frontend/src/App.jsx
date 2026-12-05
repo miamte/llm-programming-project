@@ -10,6 +10,7 @@ import SameModelTable from './components/SameModelTable.jsx';
 import Coverage from './components/Coverage.jsx';
 import SidePanel from './components/SidePanel.jsx';
 import StatusBar from './components/StatusBar.jsx';
+import GuidePanel from './components/GuidePanel.jsx';
 import { budgetLabel } from './format.js';
 
 const EXAMPLES = [
@@ -34,6 +35,7 @@ export default function App() {
   const [savedIds, setSavedIds] = useState(new Set());
   const [toast, setToast] = useState('');
   const [tuneOpen, setTuneOpen] = useState(false);
+  const [guide, setGuide] = useState(null); // null | 'loading' | 결과
   const rescoreTimer = useRef(null);
   const reqSeq = useRef(0);
 
@@ -57,6 +59,11 @@ export default function App() {
       if (seq !== reqSeq.current) return;
       setData(d);
       setWeights(d.weights);
+      // 후기 요약은 따로 불러와 결과 화면을 늦추지 않습니다. 조건만 바꾼 재검색이면 다시 부르지 않습니다.
+      if (!opts.overrides) {
+        setGuide('loading');
+        api.guide(q, d.parsed).then((g) => { if (seq === reqSeq.current) setGuide(g); }).catch(() => { if (seq === reqSeq.current) setGuide({ unavailable: true, message: '후기를 불러오지 못했어요.' }); });
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
       if (seq === reqSeq.current) setError(e.message);
@@ -169,6 +176,8 @@ export default function App() {
           )}
 
           {data.warnings.map((w) => <div key={w} className="alert warn">{w}</div>)}
+
+          <GuidePanel guide={guide} productType={data.parsed.productType} />
 
           <div className="results-head">
             <h2>추천 상품 <span className="count">{data.results.length}개</span></h2>

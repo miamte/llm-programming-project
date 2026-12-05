@@ -42,3 +42,14 @@ export const ProductAnalysisSchema = z.object({
     reason: z.string().describe('이 사용자에게 적합한(또는 부적합한) 이유 1~2문장'),
   })),
 });
+
+const GuidePoint = z.object({
+  text: z.string().describe('한 문장, 한국어, 60자 안팎'),
+  sources: z.array(z.number().int()).describe('근거가 된 글 번호 (1부터)'),
+});
+export const GuideSchema = z.object({
+  summary: z.string().nullable().describe('여러 글을 종합한 한두 문장 요약. 근거가 부족하면 null'),
+  cautions: z.array(GuidePoint).describe('사기 전에 주의할 점·흔한 단점 (최대 5개)'),
+  tips: z.array(GuidePoint).describe('고를 때 도움이 되는 정보·팁 (최대 4개)'),
+  checklist: z.array(z.string()).describe('구매 전에 판매 페이지에서 확인할 것 (최대 4개, 짧게)'),
+});
