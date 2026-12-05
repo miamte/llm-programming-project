@@ -61,7 +61,7 @@ test('한 줄에 붙은 주의/팁 꼬리표, Summary 표기, 특정 모델 문�
 
 test('Exa Answer 방식: 주의/팁 줄 파싱, 특정 제품·글 소개 문장 제외, 출처 목록', async () => {
   const cfg = { ...loadConfig({}), exaApiKey: 'k' };
-  const answer = '주의: 저가형은 출고 세팅이 고르지 않아 셋업이 필요해요.\n주의: 세트 구성 앰프는 품질이 낮은 경우가 많아요.\n주의: 갤럭시 버즈4 프로는 연결이 좋아요.\n주의: 중고는 넥 휨과 잡음을 꼭 확인하세요.\n팁: 픽업 구성을 먼저 정하면 고르기 쉬워요.\n팁: 손 크기에 맞는 스케일 길이를 보세요.\n팁: 14종 비교 글입니다.';
+  const answer = '주의: 저가형은 출고 세팅이 고르지 않아 셋업이 필요해요 [1][2].\n주의: 세트 구성 앰프는 품질이 낮은 경우가 많아요.\n주의: 갤럭시 버즈4 프로는 연결이 좋아요.\n주의: 중고는 넥 휨과 잡음을 꼭 확인하세요.\n팁: 픽업 구성을 먼저 정하면 고르기 쉬워요.\n팁: 손 크기에 맞는 스케일 길이를 보세요.\n팁: 14종 비교 글입니다.';
   const g = await buildGuide({ parsed: { productType: '일렉기타 답변', condition: 'any' }, cfg, fetchImpl: async (u) => {
     assert.match(String(u), /api\.exa\.ai\/answer/);
     return new Response(JSON.stringify({ answer, citations: [{ url: 'https://gall.dcinside.com/1', title: '입문 기타 고민' }] }));
@@ -70,4 +70,13 @@ test('Exa Answer 방식: 주의/팁 줄 파싱, 특정 제품·글 소개 문장
   assert.equal(g.cautions.length, 3);
   assert.equal(g.tips.length, 2);
   assert.equal(g.sources[0].site, 'gall.dcinside.com');
+});
+
+test('답변 속 [n] 인용 번호 → 출처 번호, 본문에서는 제거', async () => {
+  const cfg = { ...loadConfig({}), exaApiKey: 'k' };
+  const answer = '주의: 너무 싼 악기는 마감 불량이 잦을 수 있어요 [1][2].\n주의: 앰프 없이 연습하면 소리 확인이 어려워요 [2].\n팁: 구매 직후 기본 셋업을 받으세요 [1].';
+  const g = await buildGuide({ parsed: { productType: '인용 테스트', condition: 'any' }, cfg, fetchImpl: async () => new Response(JSON.stringify({ answer, citations: [{ url: 'https://a.com/1' }, { url: 'https://b.com/2' }] })) });
+  assert.equal(g.cautions[0].text, '너무 싼 악기는 마감 불량이 잦을 수 있어요.');
+  assert.deepEqual(g.cautions[0].sources, [1, 2]);
+  assert.deepEqual(g.tips[0].sources, [1]);
 });

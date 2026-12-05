@@ -44,7 +44,7 @@ export function parseSummary(summary) {
     for (const sent of splitSentences(body).slice(0, m ? 1 : 2)) {
       let kind = m ? (m[1] === '팁' ? 't' : 'c') : CAUTION.test(sent) ? 'c' : 't';
       if (kind === 'c' && POSITIVE.test(sent) && !CAUTION.test(sent)) kind = 't'; // "강점이다"는 주의가 아님
-      out.push({ kind, text: tidy(sent) });
+      out.push({ kind, text: tidy(sent), raw: sent });
     }
   }
   return out;
@@ -52,7 +52,7 @@ export function parseSummary(summary) {
 
 export function tidy(sent) {
   let t = clean(sent).replace(/^[^:：]{0,25}(알아둘 점|주의할 점|팁|요약)\s*[:：]\s*/, '').replace(LEAD, '');
-  t = t.replace(/\s*\[\d+\]\s*$/, '').trim();
+  t = t.replace(/\s*(\[\d{1,2}\]\s*)+(?=[.。]?\s*$)/, '').replace(/\s*(\[\d{1,2}\])+/g, '').trim();
   return t.length > 70 ? t.slice(0, 68).replace(/\s\S*$/, '') + '…' : t;
 }
 
@@ -103,8 +103,13 @@ async function exaAnswerGuide({ topic, used, cfg, fetchImpl }) {
     try { host = new URL(c.url).hostname.replace(/^www\./, ''); } catch { /* 무시 */ }
     return { title: clean(c.title || host).slice(0, 100), url: c.url, site: host, publishedDate: c.publishedDate || null };
   });
-  const cautions = uniq.filter((x) => x.kind === 'c').slice(0, 4).map((x) => ({ text: x.text, sources: [] }));
-  const tips = uniq.filter((x) => x.kind === 't').slice(0, 3).map((x) => ({ text: x.text, sources: [] }));
+  // 답변 문장 끝의 "[1][2]" 인용 번호를 출처 번호로 옮깁니다.
+  const withRefs = (x) => {
+    const refs = [...x.raw.matchAll(/\[(\d{1,2})\]/g)].map((m) => Number(m[1])).filter((n) => n >= 1 && n <= sources.length);
+    return { text: x.text, sources: [...new Set(refs)].slice(0, 3) };
+  };
+  const cautions = uniq.filter((x) => x.kind === 'c').slice(0, 4).map(withRefs);
+  const tips = uniq.filter((x) => x.kind === 't').slice(0, 3).map(withRefs);
   return { summary: null, cautions, tips, checklist: [], sources };
 }
 
@@ -124,7 +129,7 @@ export async function buildGuide({ parsed, cfg, fetchImpl }) {
         cache.set(key, { at: Date.now(), value });
         return { ...value, cached: false };
       }
-    } catch { /* 아래 검색+요약 방식으로 */ }
+    } catch (e) { console.warn('[guide] Exa answer 실패, 검색+요약 방식으로 전환:', e.code || e.message); }
   }
 
   const since = new Date(Date.now() - 2 * 365 * 24 * 3600 * 1000).toISOString();
@@ -179,6 +184,7 @@ export async function buildGuide({ parsed, cfg, fetchImpl }) {
     sources: sources.map(({ title, url, site, publishedDate }) => ({ title, url, site, publishedDate })),
     fetchedAt: new Date().toISOString(),
   };
-  if (sources.length) cache.set(key, { at: Date.now(), value });
+  // 예비 방식(rules) 결과는 10분만 저장해, 일시적인 실패가 하루 동안 남지 않게 합니다.
+  if (sources.length) cache.set(key, { at: by === 'rules' ? Date.now() - CACHE_MS + 10 * 60 * 1000 : Date.now(), value });
   return { ...value, cached: false };
 }
