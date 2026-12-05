@@ -146,3 +146,21 @@ test('해외 가격·평점 추출 (Exa 정리본 형식)', () => {
   assert.equal(extractKrwPrice('Price: 239000 KRW'), 239000);
   assert.equal(extractRating('no rating here'), null);
 });
+
+test('회귀: 상품 종류 미확인 결과도 예산 하한을 지켜야 하고 순위가 낮아야 함', () => {
+  const parsed = { productType: '기타', budgetMin: 1_000_000, budgetMax: null, condition: 'any', brands: [], excludeBrands: [], category: 'instrument' };
+  const items = [
+    P({ title: '프리미엄 딸깍이 키링 9구', url: 'https://a.com/products/1', price: 5_600 }),
+    P({ title: '오타마톤 디럭스', url: 'https://a.com/products/2', price: 1_200_000 }),
+    P({ title: '야마하 PAC611VFM 일렉기타', url: 'https://a.com/products/3', price: 1_500_000 }),
+    P({ title: 'LTD Arrow-1000 일렉기타', url: 'https://a.com/products/4', price: 2_650_000 }),
+  ];
+  const { ranked, excluded } = rankProducts(items, parsed, { price: 4, sellerTrust: 3, condition: 2 });
+  assert.ok(excluded.some((e) => e.title.includes('키링') && /하한/.test(e.excludedReason)));
+  assert.equal(ranked[ranked.length - 1].title, '오타마톤 디럭스'); // 종류 미확인 → 맨 아래
+  assert.ok(ranked[0].title.includes('일렉기타'));
+  const q = parseWithRules('100만원 이상 기타');
+  assert.equal(q.searchQuery, '기타 악기');
+  assert.equal(q.productType, '기타');
+  assert.equal(q.budgetMin, 1_000_000);
+});

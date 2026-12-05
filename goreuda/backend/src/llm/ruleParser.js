@@ -92,7 +92,9 @@ export function parseWithRules(text) {
 
   const brands = BRANDS.filter((b) => lower.includes(b));
 
-  const q = buildSearchQuery(raw, condition);
+  let q = buildSearchQuery(raw, condition);
+  // '기타'는 '그 밖의'라는 뜻도 있어 악기임을 검색어에 명시합니다.
+  if (category === 'instrument' && /^기타( 중고)?$/.test(q)) q = q.replace('기타', '기타 악기');
 
   const emphasis = [];
   if (/(음질|성능|화질|속도|사양)/.test(raw)) emphasis.push('performance');
@@ -110,7 +112,7 @@ export function parseWithRules(text) {
   for (const m of raw.matchAll(prefRe)) niceToHave.push(`${m[1].slice(0, -1)} ${m[2].replace(/고$/, '은').replace(/하은$/, '한')}`.trim());
 
   return {
-    productType: q.replace(/ 중고$/, '') || raw,
+    productType: q.replace(/ 중고$/, '').replace(/^기타 악기$/, '기타') || raw,
     searchQuery: q || raw,
     englishQuery: null,
     category,

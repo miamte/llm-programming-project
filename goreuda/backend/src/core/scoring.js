@@ -28,7 +28,9 @@ export function criterionScores(p, ctx) {
   // 가격
   if (cost != null && ctx.range) {
     const { min, max } = ctx.range;
-    const s = max === min ? 85 : 100 - 70 * ((cost - min) / (max - min));
+    // 하한만 있는 예산("100만 원 이상")에서는 싼 것이 꼭 좋은 게 아니므로 가격 차이의 영향을 줄입니다.
+    const spread = ctx.lowerBoundOnly ? 25 : 70;
+    const s = max === min ? 85 : 100 - spread * ((cost - min) / (max - min));
     set('price', s, p.fieldSources.price === 'api' ? 'data' : 'text', `후보 중 최저가 대비 ${min ? Math.round(((cost - min) / min) * 100) : 0}% 높음`);
   } else set('price', null, null, '가격 정보 없음');
 
@@ -94,11 +96,6 @@ export function criterionScores(p, ctx) {
 export function hardFilter(p, parsed) {
   const cost = p.price;
   if (p.llm && p.llm.relevant === false) return { ok: false, reason: '찾는 상품과 관련이 적은 결과' };
-  if (!p.llm && parsed.productType) {
-    const r = ruleRelevance(p, parsed);
-    if (!r.ok) return r;
-    if (r.typeUnverified) return { ok: true, typeUnverified: true };
-  }
   if (parsed.budgetMax != null && cost != null && cost > parsed.budgetMax) return { ok: false, reason: `예산 초과 (${cost.toLocaleString('ko-KR')}원)` };
   if (parsed.budgetMin != null && cost != null && cost < parsed.budgetMin) return { ok: false, reason: `예산 하한 미만 (${cost.toLocaleString('ko-KR')}원)` };
   if (parsed.condition === 'new' && (p.market === 'used' || p.market === 'resale')) return { ok: false, reason: '새상품 조건 불충족' };
@@ -107,6 +104,12 @@ export function hardFilter(p, parsed) {
   const banned = (parsed.excludeBrands || []).find((b) => hay.includes(b.toLowerCase()));
   if (banned) return { ok: false, reason: `제외 브랜드 (${banned})` };
   if (p.llm?.mustHaveMet === 'no') return { ok: false, reason: `필수 조건 불충족${p.llm.mustHaveNote ? `: ${p.llm.mustHaveNote}` : ''}` };
+  // 관련성 규칙은 예산·상태 등 모든 필수 조건을 확인한 뒤 마지막에 봅니다.
+  if (!p.llm && parsed.productType) {
+    const r = ruleRelevance(p, parsed);
+    if (!r.ok) return r;
+    if (r.typeUnverified) return { ok: true, typeUnverified: true };
+  }
   return { ok: true };
 }
 
@@ -135,7 +138,7 @@ export function rankProducts(products, parsed, weights) {
     included.push(p);
   }
 
-  const ctx = { range: priceRange(included), brands: parsed.brands || [] };
+  const ctx = { range: priceRange(included), brands: parsed.brands || [], lowerBoundOnly: parsed.budgetMin != null && parsed.budgetMax == null };
   const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0) || 1;
 
   const ranked = included.map((p) => {
@@ -149,7 +152,8 @@ export function rankProducts(products, parsed, weights) {
       if (c.score != null && c.basis !== 'estimate') verifiedW += w;
       breakdown.push({ key, label: CRITERIA[key].label, weight: w, ...c });
     }
-    const score = Math.round(sum / totalWeight);
+    // 상품 종류가 제목·본문에서 확인되지 않은 결과는 순위를 낮춥니다 (AI 평가가 없을 때만 발생).
+    const score = Math.max(0, Math.round(sum / totalWeight) - (p.typeUnverified ? 20 : 0));
     const confidence = Math.round((verifiedW / totalWeight) * 100);
     const scored = Object.fromEntries(breakdown.map((b) => [b.key, b]));
     const autoPros = breakdown.filter((b) => b.score != null && b.score >= 80 && b.basis !== 'estimate').map((b) => `${b.label}: ${b.note}`);
