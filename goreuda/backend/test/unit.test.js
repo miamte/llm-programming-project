@@ -103,3 +103,31 @@ test('판매처 선택: 중고 조건이면 새상품 전용몰 제외', () => {
   const domestic = selectSites({ category: 'general', condition: 'any', includeOverseas: false }).map((s) => s.id);
   assert.ok(!domestic.includes('ebay'));
 });
+
+import { ruleRelevance } from '../src/core/relevance.js';
+import { getUsdKrw } from '../src/core/fx.js';
+
+test('규칙 관련성: 액세서리·다른 상품 제외, 증정 세트는 유지', () => {
+  const parsed = { productType: '일렉기타' };
+  const mk = (title, snippet = '') => ({ title, snippet, overseas: false });
+  assert.equal(ruleRelevance(mk('BOSS 멀티이펙터 GT-1'), parsed).ok, false);
+  assert.equal(ruleRelevance(mk('기타 앰프 멀티이펙트 일괄'), parsed).ok, false);
+  assert.equal(ruleRelevance(mk('콜트 일렉기타 G110 (헤드폰앰프 증정)'), parsed).ok, true);
+  assert.equal(ruleRelevance(mk('아리아 STG-003', '입문용 일렉 기타 블랙'), parsed).ok, true);
+  assert.equal(ruleRelevance(mk('통기타 교본'), parsed).ok, false);
+  assert.equal(ruleRelevance({ title: 'Fender Player Stratocaster', snippet: '', overseas: true }, parsed).ok, true);
+});
+
+test('검색결과 페이지는 상품 페이지로 보지 않음', () => {
+  assert.equal(isLikelyListingUrl('https://www.daangn.com/kr/buy-sell/?search=일렉기타'), false);
+  assert.equal(isLikelyListingUrl('https://www.daangn.com/kr/buy-sell/일렉기타-abc123/'), true);
+  assert.equal(isLikelyListingUrl('https://item.gmarket.co.kr/Item?goodsCode=3483969309'), true);
+});
+
+test('환율: 설정값 우선, API 실패 시 null', async () => {
+  assert.equal((await getUsdKrw({ usdKrw: 1400 })).rate, 1400);
+  assert.equal(await getUsdKrw({ usdKrw: null }, async () => { throw new Error('offline'); }), null);
+  const fx = await getUsdKrw({ usdKrw: null }, async () => new Response(JSON.stringify({ result: 'success', rates: { KRW: 1391.5 }, time_last_update_utc: 'Fri, 04 Dec 2026 00:02:31 +0000' })));
+  assert.equal(fx.rate, 1391.5);
+  assert.match(fx.label, /ExchangeRate-API/);
+});

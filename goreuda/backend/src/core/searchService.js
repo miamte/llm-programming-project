@@ -7,6 +7,7 @@ import { SITES, GROUPS, selectSites, searchLink } from '../sites/catalog.js';
 import { dedupeProducts, groupSameModel } from './dedupe.js';
 import { rankProducts, hardFilter } from './scoring.js';
 import { criteriaFor, normalizeWeights, CRITERIA } from './criteria.js';
+import { getUsdKrw } from './fx.js';
 
 import crypto from 'node:crypto';
 
@@ -94,7 +95,12 @@ export async function runSearch({ text, weights: userWeights, overrides = {}, cf
 
   const query = (parsed.searchQuery || text).slice(0, 80);
   const sites = selectSites(parsed);
-  const { products: rawProducts, status, cached } = await runProviders({ query, parsed, sites, cfg, fetchImpl });
+  let runCfg = cfg;
+  if (sites.some((s) => s.overseas)) {
+    const fx = await getUsdKrw(cfg, fetchImpl);
+    if (fx) runCfg = { ...cfg, usdKrw: fx.rate, fxLabel: fx.label };
+  }
+  const { products: rawProducts, status, cached } = await runProviders({ query, parsed, sites, cfg: runCfg, fetchImpl });
   const { products: unique, removed } = dedupeProducts(rawProducts);
 
   // LLM 평가는 비용이 들기 때문에, 필수 조건을 통과한 상품 중 최대 30개만 보냅니다.

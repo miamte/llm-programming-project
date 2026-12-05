@@ -7,6 +7,7 @@
 
 import { CRITERIA } from './criteria.js';
 import { siteById } from '../sites/catalog.js';
+import { ruleRelevance } from './relevance.js';
 
 const NEUTRAL = 50;
 
@@ -93,6 +94,10 @@ export function criterionScores(p, ctx) {
 export function hardFilter(p, parsed) {
   const cost = p.price;
   if (p.llm && p.llm.relevant === false) return { ok: false, reason: '찾는 상품과 관련이 적은 결과' };
+  if (!p.llm && parsed.productType) {
+    const r = ruleRelevance(p, parsed);
+    if (!r.ok) return r;
+  }
   if (parsed.budgetMax != null && cost != null && cost > parsed.budgetMax) return { ok: false, reason: `예산 초과 (${cost.toLocaleString('ko-KR')}원)` };
   if (parsed.budgetMin != null && cost != null && cost < parsed.budgetMin) return { ok: false, reason: `예산 하한 미만 (${cost.toLocaleString('ko-KR')}원)` };
   if (parsed.condition === 'new' && (p.market === 'used' || p.market === 'resale')) return { ok: false, reason: '새상품 조건 불충족' };

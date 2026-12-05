@@ -67,7 +67,7 @@ export const ebayProvider = {
         conditionText: condition || null,
         conditionGrade: isNew ? 100 : /excellent|like new|open box/i.test(condition) ? 85 : /very good/i.test(condition) ? 75 : /good/i.test(condition) ? 65 : /parts/i.test(condition) ? 20 : null,
         overseas: true,
-        fieldSources: { price: 'api', shippingFee: ship ? 'api' : undefined, rating: 'api(판매자 평점)', market: 'api', fx: cur !== 'KRW' ? `환율 ${cfg.usdKrw}원/USD 기준 환산` : undefined },
+        fieldSources: { price: 'api', shippingFee: ship ? 'api' : undefined, rating: 'api(판매자 평점)', market: 'api', fx: cur !== 'KRW' && cfg.usdKrw ? (cfg.fxLabel || `환율 ${cfg.usdKrw}원/USD 기준 환산`) : undefined },
         fetchedAt,
       });
     });

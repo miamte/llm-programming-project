@@ -108,5 +108,6 @@ export function isLikelyListingUrl(rawUrl) {
   const p = (u.pathname + u.search).toLowerCase();
   if (/(\/search|\/category|\/categories|\/keywords|\/brand\/?$|\/event|\/exhibition|\/magazine|\/notice|\/faq|\/login)/.test(p)) return false;
   if (u.pathname === '/' && !u.search) return false;
+  if ([...u.searchParams.keys()].some((k) => /^(search|keyword|query|q|kwd|search_str|searchterm|searchvalue|sword|_nkw|k|s|searchtext|search_key)$/i.test(k))) return false; // 검색결과 페이지
   return /(\/products?\/|\/goods|\/item|\/vp\/products\/|\/dp\/|\/itm\/|\/buy-sell\/|\/product|itemview|goodsno=|itemid=|goods_no=|branduid=|\/shop\/|\/catalog\/|\/info\/|\/p\/|\/i\/|\/\d{5,})/.test(p);
 }

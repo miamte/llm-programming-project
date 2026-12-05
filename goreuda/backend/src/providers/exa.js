@@ -69,11 +69,13 @@ export const exaProvider = {
       const title = clean(r.title || '');
       if (!title || title === 'N/A') continue;
       const text = clean([...(r.highlights || []), r.text || ''].join(' '));
-      const listing = isLikelyListingUrl(r.url);
-      let price = extractKrwPrice(text);
+      const genericTitle = title === site.name || title.replace(/\s+/g, '').length < 4 || /^(번개장터|당근|당근마켓|중고나라|검색|search)/i.test(title) && title.length <= 12;
+      const listing = isLikelyListingUrl(r.url) && !genericTitle;
+      // 검색결과·목록 페이지의 숫자는 특정 상품 가격이 아니므로 가격을 추출하지 않습니다.
+      let price = listing ? extractKrwPrice(text) : null;
       let originalPrice = null;
       let currency = 'KRW';
-      if (price == null && site.overseas) {
+      if (price == null && listing && site.overseas) {
         const usd = extractUsdPrice(text);
         if (usd != null) {
           originalPrice = { value: usd, currency: 'USD' };
@@ -99,7 +101,7 @@ export const exaProvider = {
           price: price != null || originalPrice ? 'text' : undefined,
           market: 'text',
           overseas: 'catalog',
-          ...(originalPrice ? { fx: `환율 ${cfg.usdKrw}원/USD 기준 환산` } : {}),
+          ...(originalPrice && price != null ? { fx: cfg.fxLabel || `환율 ${cfg.usdKrw}원/USD 기준 환산` } : {}),
         },
         fetchedAt,
         isListing: listing,
