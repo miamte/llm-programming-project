@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { won, MARKET, BASIS, SOURCE, timeLabel } from '../format.js';
 
+const safeHost = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+
 // 카드에는 고르는 데 꼭 필요한 것만 보여 주고(사진·가격·판매처·추천 이유·구매 버튼), 나머지는 '자세히'에 둡니다.
 export default function ProductCard({ product: p, rank, compared, saved, onCompare, onSave }) {
   const [open, setOpen] = useState(false);
@@ -38,7 +40,7 @@ export default function ProductCard({ product: p, rank, compared, saved, onCompa
         <p className="reason">{p.reason}</p>
 
         <div className="card-actions">
-          <a className="primary small buy" href={p.url} target="_blank" rel="noopener noreferrer">구매하러 가기</a>
+          <a className="primary small buy" href={p.url} target="_blank" rel="noopener noreferrer">{/(^|\.)google\./.test(safeHost(p.url)) ? '구글에서 판매처 보기' : '구매하러 가기'}</a>
           <button className={saved ? 'icon on' : 'icon'} onClick={onSave} aria-pressed={saved} title={saved ? '찜 해제' : '찜하기'}>{saved ? '♥' : '♡'}</button>
           <button className={compared ? 'icon on' : 'icon'} onClick={onCompare} aria-pressed={compared} title="비교에 담기">{compared ? '✓' : '⇄'}</button>
         </div>

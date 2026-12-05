@@ -53,3 +53,17 @@ test('구글 쇼핑으로 찾은 쿠팡 상품은 판매처 현황에서 검색�
   assert.ok(cp.count >= 1);
   assert.ok(d.results.some((p) => p.siteId === 'coupang' && p.image));
 });
+
+test('구글 쇼핑 액세서리·다른 상품 제외, 모델명 뒤 구성품은 허용', async () => {
+  const { hardFilter } = await import('../src/core/scoring.js');
+  const { makeProduct } = await import('../src/core/product.js');
+  const parsed = { productType: '일렉기타', category: 'instrument' };
+  const mk = (title, provider = 'serpapi') => makeProduct({ title, url: `https://x.com/${encodeURIComponent(title)}`, siteName: 'x', provider });
+  assert.equal(hardFilter(mk('일렉기타걸이 조립식 거치대'), parsed).ok, false);
+  assert.equal(hardFilter(mk('케라스타즈 헤어오일'), parsed).ok, false);
+  assert.equal(hardFilter(mk('기타 교본 일렉기타 입문'), parsed).ok, false);
+  assert.equal(hardFilter(mk('헥스 일렉기타 E100 STD 헤드폰앰프'), parsed).ok, true);
+  assert.equal(hardFilter(mk('콜트 G100 일렉기타'), parsed).ok, true);
+  // Exa 결과는 종류 단어가 없어도 '확인 필요'로 남김 (기존 동작)
+  assert.equal(hardFilter(mk('스윙 SS-2 블랙', 'exa'), parsed).ok, true);
+});

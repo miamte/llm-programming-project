@@ -83,6 +83,7 @@ function siteCoverage(sites, providerStatus, products, query) {
     const st = providerStatus[site.provider] || { state: 'skipped' };
     // 다른 공급자(예: 구글 쇼핑)를 통해 이 판매처 상품을 찾았다면 검색된 것으로 표시
     if (st.state !== 'ok' && counts[site.id]) return { ...base, state: 'searched', count: counts[site.id], message: '구글 쇼핑을 통해 찾았어요' };
+    if (st.state === 'not_configured' && site.provider === 'coupang' && providerStatus.serpapi?.state === 'ok') return { ...base, state: 'searched', count: 0, message: '구글 쇼핑에서 찾아봤지만 이번 검색에는 쿠팡 상품이 없었어요' };
     if (st.state === 'not_configured') return { ...base, state: 'not_configured', message: ['coupang', 'serpapi'].includes(site.provider) ? site.limitation : `${site.provider === 'ebay' ? 'eBay' : 'Exa 웹 검색'} API 키가 없어 검색하지 못했어요` };
     if (st.state === 'error') return { ...base, state: 'error', message: st.message };
     return { ...base, state: 'searched', count: counts[site.id] || 0 };
