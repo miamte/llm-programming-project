@@ -31,7 +31,7 @@ export function criterionScores(p, ctx) {
     // 하한만 있는 예산("100만 원 이상")에서는 싼 것이 꼭 좋은 게 아니므로 가격 차이의 영향을 줄입니다.
     const spread = ctx.lowerBoundOnly ? 25 : 70;
     const s = max === min ? 85 : 100 - spread * ((cost - min) / (max - min));
-    set('price', s, p.fieldSources.price === 'api' ? 'data' : 'text', `후보 중 최저가 대비 ${min ? Math.round(((cost - min) / min) * 100) : 0}% 높음`);
+    set('price', s, ['api', 'page'].includes(p.fieldSources.price) ? 'data' : 'text', `후보 중 최저가 대비 ${min ? Math.round(((cost - min) / min) * 100) : 0}% 높음`);
   } else set('price', null, null, '가격 정보 없음');
 
   // LLM 근거 기반 항목
@@ -95,6 +95,8 @@ export function criterionScores(p, ctx) {
 
 export function hardFilter(p, parsed) {
   const cost = p.price;
+  if (p.verification?.state === 'removed') return { ok: false, reason: `삭제되었거나 없는 상품 (판매 페이지 확인${p.verification.reason ? `: ${p.verification.reason}` : ''})` };
+  if (p.verification?.state === 'soldout') return { ok: false, reason: '품절·판매 완료 (판매 페이지 확인)' };
   if (p.llm && p.llm.relevant === false) return { ok: false, reason: '찾는 상품과 관련이 적은 결과' };
   if (parsed.budgetMax != null && cost != null && cost > parsed.budgetMax) return { ok: false, reason: `예산 초과 (${cost.toLocaleString('ko-KR')}원)` };
   if (parsed.budgetMin != null && cost != null && cost < parsed.budgetMin) return { ok: false, reason: `예산 하한 미만 (${cost.toLocaleString('ko-KR')}원)` };

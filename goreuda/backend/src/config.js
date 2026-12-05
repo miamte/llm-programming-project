@@ -6,6 +6,7 @@ export function loadConfig(env = process.env) {
   return {
     port: Number(env.PORT || 4000),
     anthropicApiKey: env.ANTHROPIC_API_KEY || '',
+    verifyPages: env.GOREUDA_VERIFY_PAGES !== '0', // 판매 페이지 직접 확인 (0이면 끔)
     anthropicBaseUrl: env.ANTHROPIC_BASE_URL || '',
     llmModel: env.GOREUDA_LLM_MODEL || 'claude-opus-5-5',
     exaApiKey: env.EXA_API_KEY || '',

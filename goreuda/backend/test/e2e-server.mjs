@@ -11,7 +11,7 @@ const exa = JSON.parse(fs.readFileSync(new URL('./fixtures/exa-search.json', imp
 const fakeFetch = async (url) => {
   const u = String(url);
   if (u.includes('api.exa.ai')) return new Response(JSON.stringify(exa));
-  return new Response('{}', { status: 404 });
+  return new Response('', { status: 403 }); // 판매 페이지 확인은 '확인 못 함'으로 처리
 };
 const claude = http.createServer((req, res) => {
   let raw = '';

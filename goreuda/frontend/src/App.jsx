@@ -10,6 +10,7 @@ import SameModelTable from './components/SameModelTable.jsx';
 import Coverage from './components/Coverage.jsx';
 import SidePanel from './components/SidePanel.jsx';
 import StatusBar from './components/StatusBar.jsx';
+import { budgetLabel } from './format.js';
 
 const EXAMPLES = [
   '100만 원 이하의 일렉기타를 추천해 줘',
@@ -32,6 +33,7 @@ export default function App() {
   const [panel, setPanel] = useState(null); // 'history' | 'saved'
   const [savedIds, setSavedIds] = useState(new Set());
   const [toast, setToast] = useState('');
+  const [tuneOpen, setTuneOpen] = useState(false);
   const rescoreTimer = useRef(null);
   const reqSeq = useRef(0);
 
@@ -146,86 +148,87 @@ export default function App() {
       {loading && !data && <LoadingState />}
 
       {data && (
-        <main className={loading ? 'layout is-loading' : 'layout'}>
-          <aside className="sidebar">
-            <ConditionPanel parsed={data.parsed} onChange={changeConditions} disabled={loading} />
-            {weights && (
-              <PriorityPanel
-                criteria={data.criteria}
-                weights={weights}
-                suggested={data.suggestedWeights}
-                onChange={changeWeights}
-                onSave={savePreference}
-                busy={rescoring}
-                fromSaved={data.weightsFrom === 'saved'}
-              />
-            )}
-          </aside>
+        <main className={loading ? 'results-page is-loading' : 'results-page'}>
+          <ConditionBar parsed={data.parsed} criteria={data.criteria} weights={weights} open={tuneOpen} onToggle={() => setTuneOpen(!tuneOpen)} />
 
-          <section className="results">
-            {data.warnings.map((w) => <div key={w} className="alert warn">{w}</div>)}
-
-            <div className="results-head">
-              <div>
-                <h2>추천 결과 <span className="count">{data.results.length}개</span></h2>
-                <p className="meta">
-                  검색어 “{data.searchQuery}” · 수집 {data.stats.raw}건 · 중복 {data.stats.duplicatesRemoved}건 제거 · 조건 불충족 {data.stats.excluded}건 제외
-                  {data.stats.cached ? ' · 10분 내 같은 검색 결과 재사용' : ''}
-                </p>
-              </div>
-              <label className="sort">
-                정렬
-                <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                  <option value="score">추천 점수순</option>
-                  <option value="price">예상 총액 낮은순</option>
-                  <option value="confidence">정보 충분도순</option>
-                </select>
-              </label>
-            </div>
-
-            {!hasResults && <EmptyState data={data} />}
-
-            <div className="grid">
-              {results.map((p, i) => (
-                <ProductCard
-                  key={p.id}
-                  product={p}
-                  rank={sort === 'score' ? i + 1 : null}
-                  compared={compareIds.includes(p.id)}
-                  saved={savedIds.has(p.id)}
-                  onCompare={() => toggleCompare(p.id)}
-                  onSave={() => toggleSave(p)}
+          {tuneOpen && (
+            <div className="tune">
+              <ConditionPanel parsed={data.parsed} onChange={(o) => { setTuneOpen(false); changeConditions(o); }} disabled={loading} />
+              {weights && (
+                <PriorityPanel
+                  criteria={data.criteria}
+                  weights={weights}
+                  suggested={data.suggestedWeights}
+                  onChange={changeWeights}
+                  onSave={savePreference}
+                  busy={rescoring}
+                  fromSaved={data.weightsFrom === 'saved'}
                 />
-              ))}
+              )}
             </div>
+          )}
 
-            {data.groups?.length > 0 && <SameModelTable groups={data.groups} products={data.results} />}
+          {data.warnings.map((w) => <div key={w} className="alert warn">{w}</div>)}
 
+          <div className="results-head">
+            <h2>추천 상품 <span className="count">{data.results.length}개</span></h2>
+            <label className="sort">
+              <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="정렬">
+                <option value="score">추천순</option>
+                <option value="price">낮은 가격순</option>
+              </select>
+            </label>
+          </div>
+
+          <QuickLinks coverage={data.coverage} />
+
+          {!hasResults && <EmptyState data={data} />}
+
+          <div className="grid">
+            {results.map((p, i) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                rank={sort === 'score' ? i + 1 : null}
+                compared={compareIds.includes(p.id)}
+                saved={savedIds.has(p.id)}
+                onCompare={() => toggleCompare(p.id)}
+                onSave={() => toggleSave(p)}
+              />
+            ))}
+          </div>
+
+          {data.groups?.length > 0 && <SameModelTable groups={data.groups} products={data.results} />}
+
+          <details className="panel subtle more">
+            <summary>검색 과정 자세히 보기</summary>
+            <p className="meta">
+              검색어 “{data.searchQuery}” · 수집 {data.stats.raw}건 · 중복 {data.stats.duplicatesRemoved}건 제거 · 조건 불충족 {data.stats.excluded}건 제외
+              {data.stats.verified ? ` · 판매 페이지 ${data.stats.verified.checked}곳 확인 (판매 종료·삭제 ${data.stats.verified.removed}건 제외)` : ''}
+              {data.stats.cached ? ' · 10분 내 같은 검색 결과 재사용' : ''}
+            </p>
             {data.needsCheck?.length > 0 && (
-              <details className="panel subtle">
-                <summary>가격·상세 정보 확인이 필요한 결과 {data.needsCheck.length}건</summary>
-                <p className="hint">예산을 확인할 수 없거나 상품 상세 페이지가 아닐 수 있어 순위에서 제외했어요. 원문에서 직접 확인해 주세요.</p>
+              <>
+                <h4>가격이나 상세 정보를 확인하지 못한 결과 {data.needsCheck.length}건</h4>
                 <ul className="plain-list">
                   {data.needsCheck.map((p) => (
                     <li key={p.id}><a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <span className="muted">· {p.siteName} · {p.checkReason}</span></li>
                   ))}
                 </ul>
-              </details>
+              </>
             )}
-
             {data.excluded?.length > 0 && (
-              <details className="panel subtle">
-                <summary>필수 조건을 만족하지 않아 제외한 상품 {data.stats.excluded}건</summary>
+              <>
+                <h4>조건에 맞지 않거나 판매가 끝나 뺀 상품 {data.stats.excluded}건</h4>
                 <ul className="plain-list">
                   {data.excluded.map((p) => (
                     <li key={p.id}><a href={p.url} target="_blank" rel="noopener noreferrer">{p.title}</a> <span className="muted">· {p.siteName} · {p.excludedReason}</span></li>
                   ))}
                 </ul>
-              </details>
+              </>
             )}
-
             <Coverage coverage={data.coverage} />
-          </section>
+          </details>
         </main>
       )}
 
@@ -243,6 +246,38 @@ export default function App() {
   );
 }
 
+const COND = { any: '새상품·중고 모두', new: '새상품만', used: '중고만', resale: '리셀' };
+
+function ConditionBar({ parsed, criteria, weights, open, onToggle }) {
+  const top = (criteria || []).filter((c) => (weights?.[c.key] ?? 0) >= 4).map((c) => c.label).slice(0, 3);
+  return (
+    <div className="condbar">
+      <div className="condchips">
+        <span className="cchip strong">{parsed.productType}</span>
+        <span className="cchip">예산 {budgetLabel(parsed)}</span>
+        <span className="cchip">{COND[parsed.condition] || parsed.condition}</span>
+        {parsed.includeOverseas === false && <span className="cchip">국내만</span>}
+        {parsed.brands?.length > 0 && <span className="cchip">{parsed.brands.join(', ')}</span>}
+        {parsed.mustHave?.map((m) => <span key={m} className="cchip must">필수: {m}</span>)}
+        {top.length > 0 && <span className="cchip soft">중요: {top.join('·')}</span>}
+      </div>
+      <button className={open ? 'ghost small on' : 'ghost small'} onClick={onToggle} aria-expanded={open}>{open ? '닫기' : '조건·우선순위 바꾸기'}</button>
+    </div>
+  );
+}
+
+const MAJOR = ['coupang', 'naver', 'smartstore', '11st', 'gmarket'];
+function QuickLinks({ coverage }) {
+  const items = (coverage || []).filter((c) => MAJOR.includes(c.id) && (c.state === 'limited' || (c.state === 'searched' && !c.count)));
+  if (!items.length) return null;
+  return (
+    <p className="quicklinks">
+      <span>여기서 결과를 가져오지 못한 곳도 바로 볼 수 있어요</span>
+      {items.map((c) => <a key={c.id} href={c.link} target="_blank" rel="noopener noreferrer" title={c.message || ''}>{c.name}에서 보기 ↗</a>)}
+    </p>
+  );
+}
+
 function LoadingState() {
   return (
     <div className="loading-state" aria-live="polite">
@@ -250,7 +285,8 @@ function LoadingState() {
       <ol>
         <li>구매 조건을 분석하고 있어요</li>
         <li>여러 판매처에서 실제 상품을 찾고 있어요</li>
-        <li>중복을 정리하고 우선순위로 점수를 계산해요</li>
+        <li>판매 페이지를 열어 사진·가격·판매 여부를 확인해요</li>
+        <li>우선순위에 맞춰 순위를 매겨요</li>
       </ol>
     </div>
   );

@@ -8,6 +8,7 @@ import { dedupeProducts, groupSameModel } from './dedupe.js';
 import { rankProducts, hardFilter } from './scoring.js';
 import { criteriaFor, normalizeWeights, CRITERIA } from './criteria.js';
 import { getUsdKrw } from './fx.js';
+import { verifyProducts } from './verify.js';
 
 import crypto from 'node:crypto';
 
@@ -96,12 +97,23 @@ export async function runSearch({ text, weights: userWeights, overrides = {}, cf
   const query = (parsed.searchQuery || text).slice(0, 80);
   const sites = selectSites(parsed);
   let runCfg = cfg;
+  let fx = null;
   if (sites.some((s) => s.overseas)) {
-    const fx = await getUsdKrw(cfg, fetchImpl);
+    fx = await getUsdKrw(cfg, fetchImpl);
     if (fx) runCfg = { ...cfg, usdKrw: fx.rate, fxLabel: fx.label };
   }
   const { products: rawProducts, status, cached } = await runProviders({ query, parsed, sites, cfg: runCfg, fetchImpl });
   const { products: unique, removed } = dedupeProducts(rawProducts);
+
+  // 상위 후보의 실제 판매 페이지를 열어 이미지·가격·판매 상태를 확인합니다.
+  // 웹 검색 결과는 예전에 저장된 페이지일 수 있어서, 이미 팔렸거나 삭제된 상품을 여기서 걸러냅니다.
+  let verifyStats = null;
+  if (cfg.verifyPages !== false && unique.length) {
+    const targets = unique
+      .filter((p) => p.isListing && !p.verification && hardFilter(p, parsed).ok)
+      .sort((a, b) => Number(b.price != null) - Number(a.price != null));
+    verifyStats = await verifyProducts(targets, { fetchImpl: cfg.verifyFetch || fetchImpl, limit: cfg.verifyLimit ?? 40, fx });
+  }
 
   // LLM 평가는 비용이 들기 때문에, 필수 조건을 통과한 상품 중 최대 30개만 보냅니다.
   let llmUsed = false;
@@ -149,7 +161,7 @@ export async function runSearch({ text, weights: userWeights, overrides = {}, cf
     groups,
     coverage,
     providers: { ...status, llm: { state: isLlmConfigured(cfg) ? (llmUsed ? 'ok' : 'error') : 'not_configured' } },
-    stats: { raw: rawProducts.length, duplicatesRemoved: removed, ranked: ranked.length, excluded: excluded.length, needsCheck: needsCheck.length, cached, ms: Date.now() - startedAt },
+    stats: { raw: rawProducts.length, verified: verifyStats, duplicatesRemoved: removed, ranked: ranked.length, excluded: excluded.length, needsCheck: needsCheck.length, cached, ms: Date.now() - startedAt },
     warnings,
     fetchedAt: new Date().toISOString(),
   };

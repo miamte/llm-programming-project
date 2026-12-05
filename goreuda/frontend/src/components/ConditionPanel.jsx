@@ -34,7 +34,7 @@ export default function ConditionPanel({ parsed, onChange, disabled }) {
       {parsed.mustHave?.length > 0 && <div className="tags"><span className="tag-title">필수</span>{parsed.mustHave.map((m) => <span key={m} className="tag must">{m}</span>)}</div>}
       {parsed.niceToHave?.length > 0 && <div className="tags"><span className="tag-title">선호</span>{parsed.niceToHave.map((m) => <span key={m} className="tag">{m}</span>)}</div>}
 
-      <details className="edit">
+      <details className="edit" open>
         <summary>조건 직접 수정</summary>
         <div className="row">
           <label>최소 예산<input type="number" min="0" step="10000" value={min} onChange={(e) => setMin(e.target.value)} placeholder="없음" /></label>
