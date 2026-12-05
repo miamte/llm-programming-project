@@ -114,7 +114,12 @@ test('규칙 관련성: 액세서리·다른 상품 제외, 증정 세트는 유
   assert.equal(ruleRelevance(mk('기타 앰프 멀티이펙트 일괄'), parsed).ok, false);
   assert.equal(ruleRelevance(mk('콜트 일렉기타 G110 (헤드폰앰프 증정)'), parsed).ok, true);
   assert.equal(ruleRelevance(mk('아리아 STG-003', '입문용 일렉 기타 블랙'), parsed).ok, true);
-  assert.equal(ruleRelevance(mk('통기타 교본'), parsed).ok, false);
+  assert.equal(ruleRelevance(mk('헥스 일렉기타 E100 STD 입문용 공연용 헤드폰앰프까지'), parsed).ok, true);
+  assert.equal(ruleRelevance(mk('헥스 일렉기타 E100 STD 입문용 공연용 헤드폰앰프'), parsed).ok, true);
+  assert.equal(ruleRelevance(mk('일렉기타 케이블 3m'), parsed).ok, false);
+  const swing = ruleRelevance(mk('스윙 S-2 PLUS SE TBL'), parsed);
+  assert.equal(swing.ok, true);
+  assert.equal(swing.typeUnverified, true);
   assert.equal(ruleRelevance({ title: 'Fender Player Stratocaster', snippet: '', overseas: true }, parsed).ok, true);
 });
 

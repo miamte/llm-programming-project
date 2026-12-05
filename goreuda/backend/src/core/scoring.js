@@ -97,6 +97,7 @@ export function hardFilter(p, parsed) {
   if (!p.llm && parsed.productType) {
     const r = ruleRelevance(p, parsed);
     if (!r.ok) return r;
+    if (r.typeUnverified) return { ok: true, typeUnverified: true };
   }
   if (parsed.budgetMax != null && cost != null && cost > parsed.budgetMax) return { ok: false, reason: `예산 초과 (${cost.toLocaleString('ko-KR')}원)` };
   if (parsed.budgetMin != null && cost != null && cost < parsed.budgetMin) return { ok: false, reason: `예산 하한 미만 (${cost.toLocaleString('ko-KR')}원)` };
@@ -123,9 +124,10 @@ export function rankProducts(products, parsed, weights) {
   const included = [];
   const excluded = [];
   const needsCheck = [];
-  for (const p of products) {
+  for (let p of products) {
     const f = hardFilter(p, parsed);
     if (!f.ok) { excluded.push({ ...p, excludedReason: f.reason }); continue; }
+    if (f.typeUnverified) p = { ...p, typeUnverified: true };
     if (!p.isListing || ((parsed.budgetMax != null || parsed.budgetMin != null) && p.price == null)) {
       needsCheck.push({ ...p, checkReason: !p.isListing ? '상품 상세 페이지가 아닐 수 있어요' : '가격을 확인할 수 없어 예산 충족 여부를 알 수 없어요' });
       continue;
@@ -158,7 +160,7 @@ export function rankProducts(products, parsed, weights) {
       confidence,
       breakdown,
       pros: p.llm?.pros?.length ? p.llm.pros : autoPros.slice(0, 3),
-      cons: [...(p.llm?.cons ?? []), ...autoCons].slice(0, 4),
+      cons: [...(p.typeUnverified ? [`${parsed.productType}인지 판매 페이지에서 확인 필요`] : []), ...(p.llm?.cons ?? []), ...autoCons].slice(0, 4),
       reason: p.llm?.reason || templateReason(p, scored, parsed),
     };
   });
