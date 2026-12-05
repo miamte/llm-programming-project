@@ -24,7 +24,9 @@ export function batchSites(sites) {
   return [...buckets.entries()].map(([key, list]) => ({ key, sites: list }));
 }
 
-function buildQuery(query, key) {
+function buildQuery(query, key, parsed = {}) {
+  // 하한 예산이 있으면 가격대를 검색어에 넣어 입문용 저가 상품만 잔뜩 오는 것을 줄입니다.
+  if (parsed.budgetMin && key !== 'global') query = `${query} ${Math.round(parsed.budgetMin / 10000)}만원 이상 고급`;
   if (key === 'secondhand') return `${query} 중고 매물 판매글`;
   if (key === 'global') return `${query} buy product listing price`;
   return `${query} 상품 판매 페이지 가격`;
@@ -36,7 +38,7 @@ export const exaProvider = {
   kind: 'web',
   isConfigured: (cfg) => Boolean(cfg.exaApiKey),
 
-  async search({ query, sites, cfg, fetchImpl }) {
+  async search({ query, parsed, sites, cfg, fetchImpl }) {
     if (!this.isConfigured(cfg)) throw new ProviderError('not_configured');
     const webSites = sites.filter((s) => s.provider === 'exa');
     if (!webSites.length) return [];
@@ -44,7 +46,7 @@ export const exaProvider = {
 
     const settled = await Promise.allSettled(batches.map(async (b) => {
       const body = {
-        query: buildQuery(query, b.key),
+        query: buildQuery(query, b.key, parsed),
         type: 'auto',
         numResults: 15,
         includeDomains: [...new Set(b.sites.map((s) => s.domain))],
