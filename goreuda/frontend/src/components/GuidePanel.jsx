@@ -27,8 +27,8 @@ export default function GuidePanel({ guide, productType }) {
     <section className="guide">
       <div className="guide-head">
         <h3>구매 전에 알아 두면 좋은 점</h3>
-        <span className="badge" title={guide.by === 'llm' ? 'Claude가 여러 글을 종합했어요' : '각 글의 요약 문장을 모았어요'}>
-          후기·글 {guide.sources.length}개 {guide.by === 'llm' ? 'AI 종합' : '요약 모음'}
+        <span className="badge" title={guide.by === 'rules' ? '각 글의 요약 문장을 모았어요' : 'AI가 여러 글을 읽고 정리했어요'}>
+          후기·글 {guide.sources.length}개 {guide.by === 'rules' ? '요약 모음' : 'AI 정리'}
         </span>
       </div>
       {guide.summary && <p className="guide-summary">{guide.summary}</p>}
@@ -49,13 +49,13 @@ export default function GuidePanel({ guide, productType }) {
       {open && guide.checklist?.length > 0 && (
         <div className="guide-check"><h4>사기 전에 판매 페이지에서 확인하세요</h4><ul>{guide.checklist.map((c) => <li key={c}>{c}</li>)}</ul></div>
       )}
-      {open && (
+      {open && guide.sources.length > 0 && (
         <ol className="guide-sources">
           {guide.sources.map((s, i) => <li key={s.url} value={i + 1}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a> <span className="muted">· {s.site}{s.publishedDate ? ` · ${s.publishedDate.slice(0, 10)}` : ''}</span></li>)}
         </ol>
       )}
       <button className="linkish" onClick={() => setOpen(!open)}>{open ? '접기' : '더 보기 · 출처 글'}</button>
-      <p className="guide-note">다른 사람의 후기를 요약한 내용이라 상품마다 다를 수 있어요. 숫자를 누르면 원문을 볼 수 있어요.</p>
+      <p className="guide-note">다른 사람의 후기를 요약한 내용이라 상품마다 다를 수 있어요. '더 보기'에서 원문 글을 볼 수 있어요.</p>
     </section>
   );
 }

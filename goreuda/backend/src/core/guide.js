@@ -26,6 +26,9 @@ export function splitSentences(text = '') {
 }
 
 const LEAD = /^(또한|그리고|하지만|다만|특히|그러나|따라서|결론적으로|요약하면|이 글은|글쓴이는|작성자는|필자는)[,\s]*/;
+const META = /(비교\s?글|정리한\s?글|소개합니다|글이에요|글입니다|점수표|리뷰입니다|평가됐|평가됨|평가되었|종\s?중)/;
+// 갤럭시 버즈·에어팟처럼 이름 있는 제품, 스위치 이름 등
+const NAMED = /(갤럭시|버즈|에어팟|소니|보스|다이나믹스|QCY|베이스어스)/i;
 const POSITIVE = /(강점|장점|좋습|좋아요|좋다|추천|적합|최강|우수|만족)/;
 // 모델명(VS350, AZ100, E-100)이나 점수("176점")가 들어간 문장은 특정 제품 이야기로 봅니다.
 const MODEL_SPECIFIC = /([A-Za-z]{1,6}-?\d{2,4}[A-Za-z]?\b)|(\d+점\))|(\bPro\b|\bPlus\b)/;
@@ -60,7 +63,7 @@ export function ruleGuide(sources) {
     if (!items.length) for (const sent of splitSentences(s.highlights.join(' '))) items.push({ kind: CAUTION.test(sent) ? 'c' : 't', text: tidy(sent) });
     return items
       .filter((x) => x.text.length >= 10 && !(/\d[\d,]*\s?원/.test(x.text) && x.text.length < 40))
-      .filter((x) => !MODEL_SPECIFIC.test(x.text)) // 특정 제품 리뷰 문장은 일반 조언이 아니므로 뺌
+      .filter((x) => !MODEL_SPECIFIC.test(x.text) && !META.test(x.text) && !NAMED.test(x.text)) // 특정 제품·글 소개 문장은 조언이 아니므로 뺌
       .map((x) => ({ ...x, src: i + 1 }));
   });
   const cautions = [];
@@ -79,12 +82,50 @@ export function ruleGuide(sources) {
   return { summary: null, cautions: cautions.slice(0, 5), tips: tips.slice(0, 4), checklist: [] };
 }
 
+/** Exa Answer: Exa가 웹 글을 읽고 출처와 함께 답을 씁니다 (Exa 키만으로 동작). */
+async function exaAnswerGuide({ topic, used, cfg, fetchImpl }) {
+  const data = await fetchJson('https://api.exa.ai/answer', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': cfg.exaApiKey },
+    body: JSON.stringify({
+      query: `${topic}${used}을(를) 사려는 사람이 구매 전에 알아야 할 주의할 점과 고르는 팁을 실제 사용 후기와 커뮤니티 글을 근거로 정리해 주세요.
+형식: 한 줄에 하나씩, "주의:" 4줄과 "팁:" 3줄. 각 줄은 40자 이내의 쉬운 한국어 문장.
+규칙: 특정 제품명·모델명·점수·순위는 쓰지 말고, 누구에게나 해당되는 조언만 쓰세요. "주의"는 흔한 단점·불량·후회 포인트, "팁"은 고르는 방법입니다. 근거 없는 내용은 쓰지 마세요.`,
+      text: false,
+    }),
+  }, { fetchImpl, timeoutMs: 30000 });
+  const items = parseSummary(String(data.answer || '').replace(/\*\*/g, ''))
+    .filter((x) => x.text.length >= 8 && !MODEL_SPECIFIC.test(x.text) && !META.test(x.text) && !NAMED.test(x.text));
+  const seen = new Set();
+  const uniq = items.filter((x) => { const k = x.text.replace(/\s+/g, '').slice(0, 12); if (seen.has(k)) return false; seen.add(k); return true; });
+  const sources = (data.citations || []).filter((c) => c.url).slice(0, 8).map((c) => {
+    let host = '';
+    try { host = new URL(c.url).hostname.replace(/^www\./, ''); } catch { /* 무시 */ }
+    return { title: clean(c.title || host).slice(0, 100), url: c.url, site: host, publishedDate: c.publishedDate || null };
+  });
+  const cautions = uniq.filter((x) => x.kind === 'c').slice(0, 4).map((x) => ({ text: x.text, sources: [] }));
+  const tips = uniq.filter((x) => x.kind === 't').slice(0, 3).map((x) => ({ text: x.text, sources: [] }));
+  return { summary: null, cautions, tips, checklist: [], sources };
+}
+
 export async function buildGuide({ parsed, cfg, fetchImpl }) {
   if (!cfg.exaApiKey) throw new ProviderError('not_configured');
   const topic = [parsed.productType, parsed.purpose].filter(Boolean).join(' ').slice(0, 60);
   const key = `${topic}|${parsed.condition}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return { ...hit.value, cached: true };
+
+  const usedWord = parsed.condition === 'used' ? ' 중고' : '';
+  if (!isLlmConfigured(cfg) && cfg.guideMode !== 'search') {
+    try {
+      const g = await exaAnswerGuide({ topic, used: usedWord, cfg, fetchImpl });
+      if (g.cautions.length + g.tips.length >= 3) {
+        const value = { topic, by: 'exa-answer', ...g, fetchedAt: new Date().toISOString() };
+        cache.set(key, { at: Date.now(), value });
+        return { ...value, cached: false };
+      }
+    } catch { /* 아래 검색+요약 방식으로 */ }
+  }
 
   const since = new Date(Date.now() - 2 * 365 * 24 * 3600 * 1000).toISOString();
   const used = parsed.condition === 'used' ? ' 중고 거래' : '';
