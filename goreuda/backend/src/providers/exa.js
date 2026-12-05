@@ -48,7 +48,11 @@ export const exaProvider = {
         type: 'auto',
         numResults: 15,
         includeDomains: [...new Set(b.sites.map((s) => s.domain))],
-        contents: { text: { maxCharacters: 1200 }, highlights: { numSentences: 3, highlightsPerUrl: 2, query: `${query} 가격 상태 배송` } },
+        // 해외 사이트는 영어 질의로 하이라이트를 뽑아야 'Price: … USD' 줄이 잡힙니다.
+        contents: {
+          text: { maxCharacters: 2000 },
+          highlights: { numSentences: 3, highlightsPerUrl: 2, query: b.key === 'global' ? 'price USD rating reviews condition shipping' : `${query} 가격 상태 배송` },
+        },
       };
       const data = await fetchJson(ENDPOINT, {
         method: 'POST',
