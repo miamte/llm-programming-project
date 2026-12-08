@@ -48,8 +48,20 @@ const GuidePoint = z.object({
   sources: z.array(z.number().int()).describe('근거가 된 글 번호 (1부터)'),
 });
 export const GuideSchema = z.object({
+  criteria: z.array(z.object({
+    factor: z.string().describe('살 때 따져 볼 기준 (짧은 명사구, 예: 크기·수납량)'),
+    how: z.string().describe('그 기준을 어떻게 판단하는지 한 문장. 제품명·모델명 없이'),
+    sources: z.array(z.number().int()).describe('근거가 된 글 번호 (1부터)'),
+  })).describe('이 물건을 살 때 고려하고 판단해야 할 기준 3~4개'),
   summary: z.string().nullable().describe('여러 글을 종합한 한두 문장 요약. 근거가 부족하면 null'),
   cautions: z.array(GuidePoint).describe('사기 전에 주의할 점·흔한 단점 (최대 5개)'),
   tips: z.array(GuidePoint).describe('고를 때 도움이 되는 정보·팁 (최대 4개)'),
   checklist: z.array(z.string()).describe('구매 전에 판매 페이지에서 확인할 것 (최대 4개, 짧게)'),
+});
+
+export const SituationSchema = z.object({
+  items: z.array(z.object({
+    name: z.string().describe('쇼핑몰 검색창에 넣을 일반 명칭 (2~10자, 브랜드·모델명 없이). 예: 모니터 받침대'),
+    reason: z.string().describe('이 상황에 왜 필요한지 30자 이내 한국어 한 문장'),
+  })).describe('상황에 맞는 물건 3~5개, 꼭 필요한 것부터'),
 });

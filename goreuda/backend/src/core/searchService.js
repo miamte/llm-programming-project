@@ -48,7 +48,7 @@ export function suggestedWeights(parsed) {
 }
 
 async function runProviders({ query, parsed, sites, cfg, fetchImpl }) {
-  const key = JSON.stringify([query, parsed.condition, parsed.includeOverseas, parsed.englishQuery, sites.map((s) => s.id)]);
+  const key = JSON.stringify([query, parsed.condition, parsed.includeOverseas, parsed.englishQuery, sites.map((s) => s.id), PROVIDERS.filter((p) => p.isConfigured(cfg)).map((p) => p.id)]);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return { ...hit.value, cached: true };
 

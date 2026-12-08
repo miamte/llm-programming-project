@@ -2,7 +2,7 @@
 // 필요 키: ANTHROPIC_API_KEY (서버 환경변수)
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import { ParsedQuerySchema, ProductAnalysisSchema, GuideSchema } from './schemas.js';
+import { ParsedQuerySchema, ProductAnalysisSchema, GuideSchema, SituationSchema } from './schemas.js';
 
 let client = null;
 let clientKey = null;
@@ -89,7 +89,8 @@ const GUIDE_SYSTEM = `당신은 쇼핑 도우미 '고르다'의 구매 가이드
 절대 규칙:
 - 글에 없는 내용, 수치, 모델 평가를 지어내지 않습니다. 각 항목에 근거 글 번호를 답니다.
 - 여러 글에서 공통으로 나온 내용을 우선합니다. 특정 판매자 광고 문구는 쓰지 않습니다.
-- 근거가 약하면 항목 수를 줄입니다. 모든 문장은 쉬운 한국어로 씁니다.`;
+- 근거가 약하면 항목 수를 줄입니다. 모든 문장은 쉬운 한국어로 씁니다.
+- criteria 에는 이 물건을 살 때 따져 봐야 할 기준(예: 크기, 소재, 소음)과 그 기준을 판단하는 방법을 씁니다. 특정 제품명은 쓰지 않습니다.`;
 
 export async function summarizeGuideWithClaude({ topic, parsed, sources }, cfg) {
   const docs = sources.map((s, i) => `[${i + 1}] ${s.title} (${s.site}${s.publishedDate ? ', ' + s.publishedDate.slice(0, 10) : ''})\n요약: ${s.summary}\n발췌: ${s.highlights.join(' / ')}`).join('\n\n');
@@ -102,5 +103,21 @@ export async function summarizeGuideWithClaude({ topic, parsed, sources }, cfg) 
   });
   const out = ensureOk(response);
   const valid = (pts) => pts.map((p) => ({ ...p, sources: p.sources.filter((n) => n >= 1 && n <= sources.length) })).filter((p) => p.sources.length);
-  return { summary: out.summary, cautions: valid(out.cautions).slice(0, 5), tips: valid(out.tips).slice(0, 4), checklist: out.checklist.slice(0, 4) };
+  return { criteria: (out.criteria || []).map((c) => ({ ...c, sources: c.sources.filter((n) => n >= 1 && n <= sources.length) })).slice(0, 4), summary: out.summary, cautions: valid(out.cautions).slice(0, 5), tips: valid(out.tips).slice(0, 4), checklist: out.checklist.slice(0, 4) };
+}
+
+const SITUATION_SYSTEM = `당신은 쇼핑 도우미 '고르다'입니다. 사용자가 상품 이름 대신 상황이나 목적을 말하면,
+그 상황에 실제로 도움이 되는 물건 3~5가지를 꼭 필요한 것부터 고릅니다.
+- 물건 이름은 쇼핑몰에서 검색할 일반 명칭으로 씁니다. 브랜드·모델명은 쓰지 않습니다.
+- 서로 겹치지 않는 물건을 고르고, 이유는 짧은 한국어 한 문장으로 씁니다.`;
+
+export async function suggestSituationItemsWithClaude(text, cfg) {
+  const response = await getClient(cfg).messages.parse({
+    model: cfg.llmModel,
+    max_tokens: 2000,
+    output_config: { effort: 'low', format: zodOutputFormat(SituationSchema) },
+    system: SITUATION_SYSTEM,
+    messages: [{ role: 'user', content: text }],
+  });
+  return ensureOk(response);
 }

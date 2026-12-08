@@ -22,7 +22,7 @@ const COMMUNITY_DOMAINS = ['clien.net', 'ppomppu.co.kr', 'ruliweb.com', 'fmkorea
 const CAUTION = /(단점|주의|조심|불편|고장|문제|아쉽|아쉬운|후회|비추|불량|하자|확인해야|확인하세요|체크|피하|약하|무겁|시끄럽|소음|발열|배터리 수명|AS|A\/S|가품|짝퉁|사기)/;
 
 export function splitSentences(text = '') {
-  return String(text).split(/(?<=[.!?。])\s+|\n+|(?<=다\.)\s*/).map((s) => clean(s).replace(/^[-•*\d.)\s]+/, '')).filter((s) => s.length >= 12 && s.length <= 180);
+  return String(text).split(/(?<=[.!?。])\s+|\n+|(?<=다\.)\s*/).map((s) => clean(s).replace(/^(?:[-•*]|\d{1,2}[.)](?!\d))\s*/, '').replace(/^[-•*\s]+/, '')).filter((s) => s.length >= 12 && s.length <= 180);
 }
 
 const LEAD = /^(또한|그리고|하지만|다만|특히|그러나|따라서|결론적으로|요약하면|이 글은|글쓴이는|작성자는|필자는)[,\s]*/;
@@ -35,12 +35,17 @@ const MODEL_SPECIFIC = /([A-Za-z]{1,6}-?\d{2,4}[A-Za-z]?\b)|(\d+점\))|(\bPro\b|
 
 /** Exa 요약에서 "주의:/팁:" 꼬리표 단위로 나눠 각각 분류합니다. 한 줄에 여러 항목이 붙어 와도 처리합니다. */
 export function parseSummary(summary) {
-  const text = String(summary).replace(/Summary\s*[:：]\s*/gi, ' ').replace(/(^|\n)\s*[-•*]\s*/g, '$1').replace(/\s+-\s+(?=(주의|팁|주)\s*[:：])/g, ' ');
-  const parts = text.split(/(?=(?:주의|팁|주)\s*[:：])/).map((x) => x.trim()).filter(Boolean);
+  const text = String(summary).replace(/Summary\s*[:：]\s*/gi, ' ').replace(/(^|\n)\s*[-•*]\s*/g, '$1').replace(/\s+-\s+(?=(주의|팁|주|기준)\s*[:：])/g, ' ');
+  const parts = text.split(/(?=(?:주의|팁|주|기준)\s*[:：])/).map((x) => x.trim()).filter(Boolean);
   const out = [];
   for (const part of parts) {
-    const m = part.match(/^(주의|팁|주)\s*[:：]\s*([\s\S]*)$/);
+    const m = part.match(/^(주의|팁|주|기준)\s*[:：]\s*([\s\S]*)$/);
     const body = m ? m[2] : part;
+    if (m && m[1] === '기준') {
+      const k = parseCriterion(body.split('\n')[0]);
+      if (k) out.push({ kind: 'k', ...k, text: `${k.factor}: ${k.how}`, raw: body.split('\n')[0] });
+      continue;
+    }
     for (const sent of splitSentences(body).slice(0, m ? 1 : 2)) {
       let kind = m ? (m[1] === '팁' ? 't' : 'c') : CAUTION.test(sent) ? 'c' : 't';
       if (kind === 'c' && POSITIVE.test(sent) && !CAUTION.test(sent)) kind = 't'; // "강점이다"는 주의가 아님
@@ -50,8 +55,37 @@ export function parseSummary(summary) {
   return out;
 }
 
+/** Exa 답변이 "기준/주의/팁"을 제목 줄로 묶어 쓰면, 아래 줄마다 꼬리표("기준: ")를 붙여 같은 형식으로 맞춥니다. */
+export function normalizeSections(answer) {
+  let section = null;
+  const out = [];
+  for (const raw of String(answer || '').replace(/\*\*/g, '').split('\n')) {
+    const line = raw.replace(/^\s*(#+|[-•*]|\d{1,2}[.)])\s*/, '').trim();
+    if (!line) continue;
+    const head = line.match(/^(?:[^:：]{0,8}\s)?(기준|주의|팁)(?:할\s*점|사항)?\s*(?:\(\d\))?\s*[:：]?\s*$/);
+    if (head) { section = head[1]; continue; }
+    if (/^(기준|주의|팁|주)\s*[:：]/.test(line) || !section) { out.push(line); continue; }
+    out.push(`${section}: ${line}`);
+  }
+  // 제목 줄로 나뉜 답변이면 첫 제목 앞의 인사·소개 문장은 버립니다.
+  return (section ? out.filter((l) => /^(기준|주의|팁|주)\s*[:：]/.test(l)) : out).join('\n');
+}
+
+/** "크기 - 책상 폭을 재고 여유 10cm를 두세요" → { factor, how } */
+export function parseCriterion(line) {
+  const t = clean(String(line).replace(/\*\*/g, '')).replace(/\s*(\[\d{1,2}\]\s*)+/g, ' ').replace(/\s+([.。])/g, '$1').trim();
+  const m = t.match(/^(.{1,18}?)\s*(?:\s[-–—]\s|[:：]|\s?→\s?)\s*(.+)$/);
+  if (!m) return null;
+  const factor = m[1].replace(/^[-•*\d.)\s]+/, '').replace(/\s*(확인|판단|고르는|선택)?\s*(방법|기준)$/, '').trim();
+  let how = m[2].trim();
+  if (factor.length < 2 || how.length < 6) return null;
+  if (how.length > 90) how = how.slice(0, 88).replace(/\s\S*$/, '') + '…';
+  return { factor, how };
+}
+
 export function tidy(sent) {
   let t = clean(sent).replace(/^[^:：]{0,25}(알아둘 점|주의할 점|팁|요약)\s*[:：]\s*/, '').replace(LEAD, '');
+  t = t.replace(/^(.{2,25}?)\s*(확인|판단|고르는|선택)?\s*방법\s*[:：]\s*/, '$1: ');
   t = t.replace(/\s*(\[\d{1,2}\]\s*)+(?=[.。]?\s*$)/, '').replace(/\s*(\[\d{1,2}\])+/g, '').trim();
   return t.length > 70 ? t.slice(0, 68).replace(/\s\S*$/, '') + '…' : t;
 }
@@ -79,7 +113,7 @@ export function ruleGuide(sources) {
       (x.kind === 'c' ? cautions : tips).push({ text: x.text, sources: [x.src] });
     }
   }
-  return { summary: null, cautions: cautions.slice(0, 5), tips: tips.slice(0, 4), checklist: [] };
+  return { criteria: [], summary: null, cautions: cautions.slice(0, 5), tips: tips.slice(0, 4), checklist: [] };
 }
 
 /** Exa Answer: Exa가 웹 글을 읽고 출처와 함께 답을 씁니다 (Exa 키만으로 동작). */
@@ -88,13 +122,17 @@ async function exaAnswerGuide({ topic, used, cfg, fetchImpl }) {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': cfg.exaApiKey },
     body: JSON.stringify({
-      query: `${topic}${used}을(를) 사려는 사람이 구매 전에 알아야 할 주의할 점과 고르는 팁을 실제 사용 후기와 커뮤니티 글을 근거로 정리해 주세요.
-형식: 한 줄에 하나씩, "주의:" 4줄과 "팁:" 3줄. 각 줄은 40자 이내의 쉬운 한국어 문장.
-규칙: 특정 제품명·모델명·점수·순위는 쓰지 말고, 누구에게나 해당되는 조언만 쓰세요. "주의"는 흔한 단점·불량·후회 포인트, "팁"은 고르는 방법입니다. 근거 없는 내용은 쓰지 마세요.`,
+      query: `${topic}${used}을(를) 사려는 사람을 위한 구매 가이드를 실제 사용 후기와 커뮤니티 글을 근거로 정리해 주세요.
+형식: 한 줄에 하나씩, "기준:" 4줄, "주의:" 4줄, "팁:" 3줄.
+- "기준:" 줄은 "기준: 따져 볼 요소 - 그 요소를 판단하는 방법" 형식입니다. 요소는 10자 이내(예: 크기, 소재, 소음), 판단 방법은 50자 이내의 구체적인 한국어 문장(무엇을 재거나 확인하고 어떤 값이면 좋은지).
+- "주의:"는 흔한 단점·불량·후회 포인트, "팁:"은 고르는 요령이며 각 40자 이내의 쉬운 한국어 문장입니다.
+규칙: 특정 제품명·모델명·점수·순위는 쓰지 말고, 누구에게나 해당되는 조언만 쓰세요. 근거 없는 내용은 쓰지 마세요.`,
       text: false,
     }),
   }, { fetchImpl, timeoutMs: 30000 });
-  const items = parseSummary(String(data.answer || '').replace(/\*\*/g, ''))
+  const all = parseSummary(normalizeSections(data.answer));
+  const criteria = all.filter((x) => x.kind === 'k' && !MODEL_SPECIFIC.test(x.how) && !NAMED.test(x.how)).slice(0, 4);
+  const items = all.filter((x) => x.kind !== 'k')
     .filter((x) => x.text.length >= 8 && !MODEL_SPECIFIC.test(x.text) && !META.test(x.text) && !NAMED.test(x.text));
   const seen = new Set();
   const uniq = items.filter((x) => { const k = x.text.replace(/\s+/g, '').slice(0, 12); if (seen.has(k)) return false; seen.add(k); return true; });
@@ -110,7 +148,7 @@ async function exaAnswerGuide({ topic, used, cfg, fetchImpl }) {
   };
   const cautions = uniq.filter((x) => x.kind === 'c').slice(0, 4).map(withRefs);
   const tips = uniq.filter((x) => x.kind === 't').slice(0, 3).map(withRefs);
-  return { summary: null, cautions, tips, checklist: [], sources };
+  return { criteria: criteria.map((x) => ({ ...withRefs(x), factor: x.factor, how: x.how, text: undefined })), summary: null, cautions, tips, checklist: [], sources };
 }
 
 export async function buildGuide({ parsed, cfg, fetchImpl }) {
@@ -124,7 +162,7 @@ export async function buildGuide({ parsed, cfg, fetchImpl }) {
   if (!isLlmConfigured(cfg) && cfg.guideMode !== 'search') {
     try {
       const g = await exaAnswerGuide({ topic, used: usedWord, cfg, fetchImpl });
-      if (g.cautions.length + g.tips.length >= 3) {
+      if (g.cautions.length + g.tips.length + g.criteria.length >= 3) {
         const value = { topic, by: 'exa-answer', ...g, fetchedAt: new Date().toISOString() };
         cache.set(key, { at: Date.now(), value });
         return { ...value, cached: false };

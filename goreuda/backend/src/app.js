@@ -7,6 +7,7 @@ import { SITES, GROUPS, searchLink } from './sites/catalog.js';
 import { PROVIDERS } from './providers/index.js';
 import { isLlmConfigured } from './llm/claude.js';
 import { buildGuide } from './core/guide.js';
+import { isSituationQuery, runSituation } from './core/situation.js';
 
 const CLIENT_RE = /^[a-zA-Z0-9-]{8,64}$/;
 
@@ -79,6 +80,15 @@ export function createApp({ cfg, store, fetchImpl }) {
     if (!text || text.length > 300) return res.status(400).json({ error: 'invalid_query', message: '검색 문장은 1~300자로 입력해 주세요.' });
     try {
       const cid = clientId(req);
+      // 상품 이름 대신 상황을 말하면("책상정리가 필요해") 필요한 물건부터 추천합니다.
+      if (req.body.mode !== 'product' && !req.body.overrides && isSituationQuery(text)) {
+        const sit = await runSituation({ text, cfg, fetchImpl });
+        if (sit.items.length) {
+          if (cid && store) store.addSearch(cid, { query: text, parsed: { productType: sit.items.map((x) => x.name).join(', '), situation: true }, resultCount: sit.items.length, top: [] });
+          return res.json(sit);
+        }
+        // 물건을 고르지 못하면 일반 상품 검색으로 이어갑니다.
+      }
       let weights = req.body.weights && typeof req.body.weights === 'object' ? req.body.weights : null;
       const result = await runSearch({ text, weights, overrides: req.body.overrides, cfg, fetchImpl });
       // 저장된 취향이 있고 사용자가 이번에 가중치를 직접 보내지 않았다면 저장된 취향 적용

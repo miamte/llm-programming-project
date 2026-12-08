@@ -80,3 +80,24 @@ test('답변 속 [n] 인용 번호 → 출처 번호, 본문에서는 제거', a
   assert.deepEqual(g.cautions[0].sources, [1, 2]);
   assert.deepEqual(g.tips[0].sources, [1]);
 });
+
+test('살 때 따질 기준: "기준: 요소 - 판단 방법" 줄 파싱, 숫자 보존', async () => {
+  const cfg = { ...loadConfig({}), exaApiKey: 'k' };
+  const answer = '기준: 크기 - 책상 폭을 재고 양옆에 10cm 여유를 두세요 [1].\n기준: 소재 - 원목은 튼튼하고 플라스틱은 가벼워요.\n기준: VS350 - 모델\n주의: 너무 싼 제품은 마감이 거칠 수 있어요.\n팁: 20만 원 이상 제품은 보증 기간을 확인하세요.';
+  const g = await buildGuide({ parsed: { productType: '기준 테스트', condition: 'any' }, cfg, fetchImpl: async () => new Response(JSON.stringify({ answer, citations: [{ url: 'https://a.com/1' }] })) });
+  assert.equal(g.criteria.length, 2);
+  assert.deepEqual({ factor: g.criteria[0].factor, how: g.criteria[0].how }, { factor: '크기', how: '책상 폭을 재고 양옆에 10cm 여유를 두세요.' });
+  assert.deepEqual(g.criteria[0].sources, [1]);
+  assert.ok(g.tips[0].text.startsWith('20만 원'));
+});
+
+test('제목 줄(기준/주의/팁)로 묶인 Exa 답변도 읽음', async () => {
+  const { normalizeSections, parseSummary } = await import('../src/core/guide.js');
+  const answer = '모니터 받침대 구매 가이드입니다.\n\n기준\n높이: 화면 윗줄이 눈높이에 오는지 확인하세요.\n수납: 키보드를 넣으려면 안쪽 폭이 45cm 이상이어야 합니다.\n\n주의\n저가형 MDF는 오래 쓰면 휠 수 있어요.\n\n팁\n미끄럼 방지 패드가 있는지 보세요.';
+  const items = parseSummary(normalizeSections(answer));
+  const k = items.filter((x) => x.kind === 'k');
+  assert.deepEqual(k.map((x) => x.factor), ['높이', '수납']);
+  assert.ok(k[1].how.includes('45cm'));
+  assert.equal(items.filter((x) => x.kind === 'c').length, 1);
+  assert.equal(items.filter((x) => x.kind === 't').length, 1);
+});

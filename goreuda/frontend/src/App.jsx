@@ -11,9 +11,11 @@ import Coverage from './components/Coverage.jsx';
 import SidePanel from './components/SidePanel.jsx';
 import StatusBar from './components/StatusBar.jsx';
 import GuidePanel from './components/GuidePanel.jsx';
+import SituationView from './components/SituationView.jsx';
 import { budgetLabel } from './format.js';
 
 const EXAMPLES = [
+  '책상정리가 필요해',
   '100만 원 이하의 일렉기타를 추천해 줘',
   '음질이 좋고 착용감이 편한 무선 헤드폰을 찾아줘',
   '상태 좋은 중고 아이폰 16을 찾아줘',
@@ -38,6 +40,8 @@ export default function App() {
   const [guide, setGuide] = useState(null); // null | 'loading' | 결과
   const rescoreTimer = useRef(null);
   const reqSeq = useRef(0);
+  const inFlight = useRef(null); // 진행 중인 같은 검색은 다시 보내지 않음
+  const recent = useRef([]); // 최근 검색 시각 (무한 재요청 방지)
 
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ ok: false }));
@@ -49,6 +53,14 @@ export default function App() {
   async function search(text, opts = {}) {
     const q = (text ?? query).trim();
     if (!q) return;
+    // 같은 요청이 이미 진행 중이거나 10초에 6번 넘게 검색하면 막습니다 (외부 API 비용 보호).
+    const reqKey = JSON.stringify([q, opts]);
+    if (inFlight.current === reqKey) return;
+    const now = Date.now();
+    recent.current = recent.current.filter((t) => now - t < 10_000);
+    if (recent.current.length >= 6) { setError('검색 요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.'); return; }
+    recent.current.push(now);
+    inFlight.current = reqKey;
     setQuery(q);
     setLoading(true);
     setError('');
@@ -58,6 +70,7 @@ export default function App() {
       const d = await api.search(q, opts);
       if (seq !== reqSeq.current) return;
       setData(d);
+      if (d.mode === 'situation') { setWeights(null); setGuide(null); setTuneOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       setWeights(d.weights);
       // 후기 요약은 따로 불러와 결과 화면을 늦추지 않습니다. 조건만 바꾼 재검색이면 다시 부르지 않습니다.
       if (!opts.overrides) {
@@ -68,6 +81,7 @@ export default function App() {
     } catch (e) {
       if (seq === reqSeq.current) setError(e.message);
     } finally {
+      if (inFlight.current === reqKey) inFlight.current = null;
       if (seq === reqSeq.current) setLoading(false);
     }
   }
@@ -111,7 +125,7 @@ export default function App() {
   }
 
   const results = useMemo(() => {
-    if (!data) return [];
+    if (!data?.results) return [];
     const list = [...data.results];
     if (sort === 'price') list.sort((a, b) => (a.totalCost ?? Infinity) - (b.totalCost ?? Infinity));
     if (sort === 'confidence') list.sort((a, b) => b.confidence - a.confidence || b.score - a.score);
@@ -119,7 +133,7 @@ export default function App() {
   }, [data, sort]);
 
   const compareItems = (data?.results || []).filter((p) => compareIds.includes(p.id));
-  const hasResults = data && data.results.length > 0;
+  const hasResults = data?.results?.length > 0;
 
   return (
     <div className="app">
@@ -154,7 +168,13 @@ export default function App() {
 
       {loading && !data && <LoadingState />}
 
-      {data && (
+      {data?.mode === 'situation' && (
+        <main className={loading ? 'results-page is-loading' : 'results-page'}>
+          <SituationView data={data} loading={loading} onPick={(name) => search(name, { mode: 'product' })} />
+        </main>
+      )}
+
+      {data && data.mode !== 'situation' && (
         <main className={loading ? 'results-page is-loading' : 'results-page'}>
           <ConditionBar parsed={data.parsed} criteria={data.criteria} weights={weights} open={tuneOpen} onToggle={() => setTuneOpen(!tuneOpen)} />
 
