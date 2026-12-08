@@ -109,6 +109,7 @@ export async function summarizeGuideWithClaude({ topic, parsed, sources }, cfg) 
 const SITUATION_SYSTEM = `당신은 쇼핑 도우미 '고르다'입니다. 사용자가 상품 이름 대신 상황이나 목적을 말하면,
 그 상황에 실제로 도움이 되는 물건 3~5가지를 꼭 필요한 것부터 고릅니다.
 - 물건 이름은 쇼핑몰에서 검색할 일반 명칭으로 씁니다. 브랜드·모델명은 쓰지 않습니다.
+- searchQuery는 다른 상품과 헷갈리지 않게 씁니다. 예: 기타 연주 상황의 '피크'는 '기타 피크' (피크라는 신발 브랜드가 있음).
 - 서로 겹치지 않는 물건을 고르고, 이유는 짧은 한국어 한 문장으로 씁니다.`;
 
 export async function suggestSituationItemsWithClaude(text, cfg) {

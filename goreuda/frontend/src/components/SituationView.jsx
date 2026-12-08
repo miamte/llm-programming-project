@@ -17,7 +17,7 @@ export default function SituationView({ data, onPick, loading }) {
                 <h3><span className="sit-num">{i + 1}</span>{it.name}</h3>
                 <p className="sit-reason">{it.reason}</p>
               </div>
-              <button className="primary small" disabled={loading} onClick={() => onPick(it.name)}>이 물건 자세히 고르기</button>
+              <button className="primary small" disabled={loading} onClick={() => onPick(it.searchQuery || it.name)}>이 물건 자세히 고르기</button>
             </div>
             {it.products.length > 0 ? (
               <ul className="sit-products">

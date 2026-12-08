@@ -62,6 +62,7 @@ export const GuideSchema = z.object({
 export const SituationSchema = z.object({
   items: z.array(z.object({
     name: z.string().describe('쇼핑몰 검색창에 넣을 일반 명칭 (2~10자, 브랜드·모델명 없이). 예: 모니터 받침대'),
+    searchQuery: z.string().describe('쇼핑 검색어. 이름만으로 뜻이 여러 가지면 상황의 대상을 앞에 붙임. 예: 피크 → 기타 피크, 카포 → 기타 카포, 받침대 → 모니터 받침대'),
     reason: z.string().describe('이 상황에 왜 필요한지 30자 이내 한국어 한 문장'),
   })).describe('상황에 맞는 물건 3~5개, 꼭 필요한 것부터'),
 });

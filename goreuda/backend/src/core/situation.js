@@ -38,17 +38,18 @@ export function parseSituationAnswer(answer) {
   const seen = new Set();
   for (const line of text.split(/\n+|(?=물건\s*[:：])/)) {
     // Exa가 "물건:" 머리말을 빼먹는 경우도 있어 "이름 | 이유" 줄은 모두 읽습니다.
-    const m = line.trim().match(/^(?:[-•*]\s*|\d{1,2}[.)]\s*)?(?:물건\s*[:：]\s*)?([^|｜\n]+?)\s*[|｜]\s*(.+)$/);
+    const m = line.trim().match(/^(?:[-•*]\s*|\d{1,2}[.)]\s*)?(?:물건\s*[:：]\s*)?([^|｜\n]+?)\s*[|｜]\s*(?:([^|｜\n]+?)\s*[|｜]\s*)?(.+)$/);
     if (!m) continue;
     const name = clean(m[1]).replace(/[()（）].*$/, '').replace(/[."'“”]/g, '').trim();
-    let reason = clean(m[2]).replace(/\s+/g, ' ').replace(/\s+([.。])/g, '$1').trim();
+    const query = m[2] ? clean(m[2]).replace(/^검색어\s*[:：]\s*/, '').replace(/[."'“”]/g, '').trim() : '';
+    let reason = clean(m[3]).replace(/\s+/g, ' ').replace(/\s+([.。])/g, '$1').trim();
     if (reason.length > 60) reason = reason.slice(0, 58).replace(/\s\S*$/, '') + '…';
     if (name.length < 2 || name.length > 20) continue;
     if (/[A-Za-z]{1,6}-?\d{2,4}/.test(name)) continue; // 모델명
     const key = name.replace(/\s+/g, '');
     if (seen.has(key)) continue;
     seen.add(key);
-    items.push({ name, reason });
+    items.push({ name, reason, searchQuery: query && query.length <= 30 ? query : name });
   }
   return items.slice(0, 5);
 }
@@ -60,8 +61,9 @@ async function itemsFromExa(text, cfg, fetchImpl) {
     body: JSON.stringify({
       query: `상황: "${text}"
 이 상황에 있는 사람이 사면 도움이 되는 물건 4가지를 실제 추천 글과 후기를 근거로 골라 주세요. 꼭 필요한 것부터 순서대로 씁니다.
-형식: 한 줄에 하나씩 "물건: 물건 이름 | 이유"
-규칙: 물건 이름은 쇼핑몰 검색창에 넣을 일반 명칭(2~10자, 예: 모니터 받침대). 브랜드·모델명은 쓰지 마세요. 이유는 30자 이내의 쉬운 한국어 문장.`,
+형식: 한 줄에 하나씩 "물건: 물건 이름 | 쇼핑 검색어 | 이유"
+규칙: 물건 이름은 일반 명칭(2~10자, 예: 모니터 받침대). 브랜드·모델명은 쓰지 마세요.
+쇼핑 검색어는 다른 상품과 헷갈리지 않게 상황의 대상을 붙여 씁니다 (예: 기타 연주 → "기타 피크", "기타 카포"). 이유는 30자 이내의 쉬운 한국어 문장.`,
       text: false,
     }),
   }, { fetchImpl, timeoutMs: 30000 });
@@ -71,6 +73,23 @@ async function itemsFromExa(text, cfg, fetchImpl) {
 // 가격비교·오픈마켓 제목에 붙는 사이트 이름 꼬리표를 뗍니다.
 const shortTitle = (t = '') => String(t).replace(/^(G마켓|옥션|11번가)\s*-\s*/, '').replace(/\s*[:\-|]\s*(다나와|에누리|네이버)\s*(가격비교|쇼핑)?\s*$/, '').replace(/\s*:\s*(롯데ON|SSG\.COM|신세계몰)\s*$/i, '').trim() || t;
 const mini = (p) => ({ id: p.id, title: shortTitle(p.title), image: p.image, url: p.url, siteName: p.siteName, price: p.price, totalCost: p.totalCost, market: p.market, score: p.score });
+
+// 상황 문장의 대상(예: "기타를 치는데" → 기타). 물건 이름이 짧거나 뜻이 여럿일 때 검색어에 붙입니다.
+export function situationSubject(text) {
+  const m = String(text).match(/([가-힣A-Za-z]{2,8})(?:을|를|으로|로)?\s*(?:치|연주|하|배우|시작|키우|타|찍|만들|쓰|사용)/);
+  if (!m) return null;
+  const w = m[1].replace(/(을|를|이|가|은|는)$/, '');
+  return /^(정리|준비|시작|공부|운동|청소|필요|뭐|무엇|어떤|이사|자취)$/.test(w) ? null : w;
+}
+
+/** 물건 검색어와, 결과 제목에 꼭 있어야 하는 대상 단어. "피크" → { query: "기타 피크", required: ["기타"] } */
+export function withContext(it, text) {
+  let query = (it.searchQuery || it.name).trim();
+  const subject = situationSubject(text);
+  if (subject && !query.includes(subject) && it.name.replace(/\s/g, '').length <= 4) query = `${subject} ${query}`;
+  const extra = query.split(/\s+/).filter((w) => w.length >= 2 && !it.name.includes(w));
+  return { query, required: extra.slice(0, 2) };
+}
 
 /** 상황 문장 → 물건 목록 + 물건별 대표 상품. */
 export async function runSituation({ text, cfg, fetchImpl, searchImpl = runSearch }) {
@@ -83,7 +102,7 @@ export async function runSituation({ text, cfg, fetchImpl, searchImpl = runSearc
   if (isLlmConfigured(cfg)) {
     try {
       const out = await suggestSituationItemsWithClaude(text, cfg);
-      items = out.items.map((x) => ({ name: clean(x.name).slice(0, 20), reason: clean(x.reason).slice(0, 60) })).filter((x) => x.name.length >= 2).slice(0, 5);
+      items = out.items.map((x) => ({ name: clean(x.name).slice(0, 20), searchQuery: clean(x.searchQuery || x.name).slice(0, 30), reason: clean(x.reason).slice(0, 60) })).filter((x) => x.name.length >= 2).slice(0, 5);
       by = 'llm';
     } catch (e) { console.warn('[situation] Claude 실패, Exa로 전환:', e.code || e.message); }
   }
@@ -98,11 +117,15 @@ export async function runSituation({ text, cfg, fetchImpl, searchImpl = runSearc
   const subCfg = { ...cfg, serpapiKey: '', ebayClientId: '', ebayClientSecret: '', verifyLimit: 8 };
   const { budgetMax } = parseBudget(text);
   const overrides = { includeOverseas: false, ...(budgetMax ? { budgetMax } : {}) };
-  const settled = await Promise.allSettled(items.map((it) => searchImpl({ text: it.name, overrides, cfg: subCfg, fetchImpl })));
+  const settled = await Promise.allSettled(items.map((it) => {
+    const q = withContext(it, text);
+    return searchImpl({ text: q.query, overrides: { ...overrides, productType: it.name, ...(q.required.length ? { requiredAny: q.required } : {}) }, cfg: subCfg, fetchImpl });
+  }));
   const out = items.map((it, i) => {
     const r = settled[i].status === 'fulfilled' ? settled[i].value : null;
     return {
       name: it.name,
+      searchQuery: withContext(it, text).query,
       reason: it.reason,
       category: parseWithRules(it.name).category,
       searchId: r?.searchId ?? null,

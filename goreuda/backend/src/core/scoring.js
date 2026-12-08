@@ -106,6 +106,11 @@ export function hardFilter(p, parsed) {
   const banned = (parsed.excludeBrands || []).find((b) => hay.includes(b.toLowerCase()));
   if (banned) return { ok: false, reason: `제외 브랜드 (${banned})` };
   if (p.llm?.mustHaveMet === 'no') return { ok: false, reason: `필수 조건 불충족${p.llm.mustHaveNote ? `: ${p.llm.mustHaveNote}` : ''}` };
+  // 상황 추천의 물건 검색: "기타 피크"라면 제목·본문에 '기타'가 있어야 합니다 (피크 신발, 카포 가방 방지).
+  if (parsed.requiredAny?.length) {
+    const hay2 = `${p.title} ${p.snippet ?? ''}`.toLowerCase().replace(/\s+/g, '');
+    if (!parsed.requiredAny.some((w) => hay2.includes(String(w).toLowerCase().replace(/\s+/g, '')))) return { ok: false, reason: `'${parsed.requiredAny.join('·')}'와 관련 없는 상품` };
+  }
   // 관련성 규칙은 예산·상태 등 모든 필수 조건을 확인한 뒤 마지막에 봅니다.
   if (!p.llm && parsed.productType) {
     const r = ruleRelevance(p, parsed);

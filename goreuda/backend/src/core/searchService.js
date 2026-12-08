@@ -181,6 +181,8 @@ function sanitizeOverrides(o) {
   if (Array.isArray(o.brands)) out.brands = o.brands.map(String).slice(0, 10);
   if (Array.isArray(o.excludeBrands)) out.excludeBrands = o.excludeBrands.map(String).slice(0, 10);
   if (typeof o.category === 'string') out.category = o.category;
+  if (typeof o.productType === 'string' && o.productType.trim()) out.productType = o.productType.trim().slice(0, 30);
+  if (Array.isArray(o.requiredAny)) out.requiredAny = o.requiredAny.map(String).filter(Boolean).slice(0, 3);
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return out;
 }
