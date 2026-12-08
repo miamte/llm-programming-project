@@ -5,4 +5,4 @@
 - 선택지: Agno/Python 기반, JavaScript 고정 워크플로우.
 - 선택: 현재 구현된 Node.js/JavaScript 구조 유지. Exa API 연결 및 모의 검사부터 수행.
 - 영향: 사용자 화면·API 테스트 유지, LLM 기반 상품 분석과 실제 통합 검증은 향후 과제.
-- 근거: proposal.md §4, final-report.md §8. 추가 비용 또는 기술 변경은 사용자 확인 필요.
+- 근거: `20252405 나현서 기말 프로젝트 제안서.md` §4, final-report.md §8. 추가 비용 또는 기술 변경은 사용자 확인 필요.
