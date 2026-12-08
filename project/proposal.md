@@ -94,4 +94,4 @@ gantt
 - Agno Shopping Partner Agent: https://github.com/agno-agi/agno/blob/main/cookbook/examples/agents/shopping_partner.py
 - Exa Search API: https://exa.ai/docs/reference/search
 - OpenAI GPT-5 mini 모델 정보 및 가격: https://developers.openai.com/api/docs/models/gpt-5-mini
-- 참고 프로젝트 분석 보고서: https://github.com/miamte/llm-programming-practice/blob/main/llm-project-reference-report-filled.md
+- 참고 프로젝트 분석 보고서: [참고 프로젝트 분석 보고서](llm-project-reference-report.md)

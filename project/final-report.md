@@ -227,6 +227,6 @@ ChatGPT/Codex는 화면 설계, 코드 작성 및 디버깅, 배포, 검색 도�
 - Agno Shopping Partner Agent: https://github.com/agno-agi/agno/blob/main/cookbook/examples/agents/shopping_partner.py
 - Exa Search API 공식 문서: https://exa.ai/docs/reference/search
 - 교수님 최종보고서 양식: https://github.com/hsmu-jeongeun/llm-programming/blob/main/project/final-report.md
-- 참고 프로젝트 분석 보고서: https://github.com/miamte/llm-programming-practice/blob/main/llm-project-reference-report-filled.md
+- 참고 프로젝트 분석 보고서: [참고 프로젝트 분석 보고서](llm-project-reference-report.md)
 - LLM응용프로그래밍 강의자료 08 하네스 엔지니어링, 09 검색증강생성, 10 인터넷 검색 챗봇, 12 랭그래프 기초 및 실습
 - 실제 상품 예시 출처: https://m.bunjang.co.kr/products/447557107 , https://web.joongna.com/product/233379890 , https://kream.co.kr/products/1000435 , https://www.coupang.com/vp/products/7273311979 , https://www.11st.co.kr/products/8994228169 , https://store.ohou.se/goods/2584518
